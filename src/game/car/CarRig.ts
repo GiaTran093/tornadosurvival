@@ -1,15 +1,6 @@
 import Phaser from 'phaser';
 import { GAME } from '../config.ts';
-import { CarModules, GRID_COLS, GRID_ROWS, MODULE_INFO, type ModuleType } from './Modules.ts';
-
-const CELL_COLORS: Record<ModuleType, number> = {
-  engine: MODULE_INFO.engine.color,
-  wheel: MODULE_INFO.wheel.color,
-  seat: MODULE_INFO.seat.color,
-  armor: MODULE_INFO.armor.color,
-  fuel: MODULE_INFO.fuel.color,
-  battery: MODULE_INFO.battery.color,
-};
+import { CELL_COLORS, CarModules, MODULE_INFO } from './Modules.ts';
 
 const PANEL_W = 320;
 const PANEL_H = 118;
@@ -53,11 +44,12 @@ export class CarRig {
 
     this.cellLayer = scene.add.container(sprite.x, sprite.y).setDepth(12);
 
-    const cellW = sprite.displayWidth / GRID_COLS;
-    const cellH = sprite.displayHeight / GRID_ROWS;
-    for (let i = 0; i < GRID_COLS * GRID_ROWS; i += 1) {
-      const col = i % GRID_COLS;
-      const row = Math.floor(i / GRID_COLS);
+    const { cols, rows } = this.modules.spec;
+    const cellW = sprite.displayWidth / cols;
+    const cellH = sprite.displayHeight / rows;
+    for (let i = 0; i < cols * rows; i += 1) {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
       const x = -sprite.displayWidth / 2 + cellW * (col + 0.5);
       const y = -sprite.displayHeight / 2 + cellH * (row + 0.5);
       const bg = scene.add.rectangle(x, y, cellW - 1, cellH - 1, 0x14161c).setDepth(8);
@@ -142,11 +134,12 @@ export class CarRig {
     const dx = worldX - sprite.x;
     const dy = worldY - sprite.y;
     const rad = Phaser.Math.DegToRad(-sprite.angle);
+    const { cols, rows } = this.modules.spec;
     const lx = (dx * Math.cos(rad) - dy * Math.sin(rad)) / sprite.scaleX + sprite.width / 2;
     const ly = (dx * Math.sin(rad) + dy * Math.cos(rad)) / sprite.scaleY + sprite.height / 2;
-    const col = Phaser.Math.Clamp(Math.floor((lx / sprite.width) * GRID_COLS), 0, GRID_COLS - 1);
-    const row = Phaser.Math.Clamp(Math.floor((ly / sprite.height) * GRID_ROWS), 0, GRID_ROWS - 1);
-    return row * GRID_COLS + col;
+    const col = Phaser.Math.Clamp(Math.floor((lx / sprite.width) * cols), 0, cols - 1);
+    const row = Phaser.Math.Clamp(Math.floor((ly / sprite.height) * rows), 0, rows - 1);
+    return row * cols + col;
   }
 
   refreshCells(): void {

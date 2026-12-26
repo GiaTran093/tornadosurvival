@@ -12,25 +12,12 @@ export const ROAD = {
 } as const;
 
 export const TUNING = {
-  scrollSpeed: 150,
-  obstaclePoolSize: 12,
-  obstacleSpawnMin: 900,
-  obstacleSpawnMax: 1600,
-  pickupPoolSize: 6,
-  pickupSpawnMin: 3500,
-  pickupSpawnMax: 6500,
-  fuelCanAmount: 30,
-  fuelDrainPerSec: 1.1,
-  emptyFuelSpeedMul: 0.3,
-  offroadSpeedMul: 0.65,
-  offroadFuelMul: 1.6,
-  scrapPerMeter: 0.02,
-  crashScrap: 3,
+  scrollSpeed: 120,
+  scrapPerMeter: 0.05,
   cellMaxHp: 100,
   moduleMaxLevel: 3,
   repairCostPerHp: 0.15,
   startScrap: 40,
-  startFuel: 100,
 } as const;
 
 export const gameConfig: Phaser.Types.Core.GameConfig = {

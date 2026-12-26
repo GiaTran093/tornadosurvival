@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 
-const SCALE = 2.8;
+const SCALE = 2.6;
 
 export class PlayerCar {
   readonly sprite: Phaser.Physics.Arcade.Sprite;
@@ -19,7 +19,7 @@ export class PlayerCar {
     this.anchorY = y;
     this.targetX = x;
 
-    this.shadow = scene.add.rectangle(x, y + 62, 56, 7, 0x000000, 0.4);
+    this.shadow = scene.add.rectangle(x, y + 52, 44, 6, 0x000000, 0.4);
     this.shadow.setDepth(8);
 
     this.sprite = scene.physics.add.sprite(x, y, 'carTop');
@@ -31,8 +31,8 @@ export class PlayerCar {
     body.setBounce(0.35);
     body.setDrag(40, 20);
     body.setMaxVelocity(340, 460);
-    body.setSize(20, 38);
-    body.setOffset(3, 3);
+    body.setSize(16, 30);
+    body.setOffset(3, 4);
     body.setMass(2.6);
   }
 
@@ -97,7 +97,7 @@ export class PlayerCar {
 
     const tilt = Phaser.Math.Clamp(body.velocity.x / 320, -1, 1) * 10;
     this.sprite.setAngle(tilt);
-    this.shadow.setPosition(this.sprite.x, this.anchorY + 62);
+    this.shadow.setPosition(this.sprite.x, this.anchorY + 52);
   }
 
   /** True once after a hard landing following a big upward knockback. */

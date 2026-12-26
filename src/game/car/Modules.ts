@@ -1,25 +1,42 @@
 import { TUNING } from '../config.ts';
 
-export type ModuleType = 'engine' | 'wheel' | 'seat' | 'armor' | 'fuel' | 'battery';
+export type ModuleType = 'engine' | 'wheel' | 'seat' | 'armor' | 'battery';
 
-export const GRID_COLS = 6;
-export const GRID_ROWS = 3;
-export const CELL_COUNT = GRID_COLS * GRID_ROWS;
+export interface CarSpec {
+  name: string;
+  cols: number;
+  rows: number;
+  /** Row 0 = front of car. Length must equal cols*rows. */
+  layout: ModuleType[];
+}
 
-/** Row 0 = front of car, row 2 = rear. 6 columns across the width. */
-export const LAYOUT: ModuleType[] = [
-  'wheel', 'battery', 'engine', 'engine', 'armor', 'wheel',
-  'armor', 'seat', 'seat', 'seat', 'seat', 'armor',
-  'wheel', 'fuel', 'seat', 'seat', 'fuel', 'wheel',
-];
+/** Zone hint on the 'carMini' side-view texture for precise damage display. */
+export type MiniZone = 'wheelF' | 'wheelR' | 'engine' | 'cabin' | 'body';
+
+/** Starter car: small 5-seat sedan, 3x2 = 6 module cells. */
+export const SEDAN_SPEC: CarSpec = {
+  name: 'Sedan nhỏ',
+  cols: 3,
+  rows: 2,
+  layout: ['wheel', 'engine', 'wheel', 'wheel', 'seat', 'wheel'],
+};
+
+export const MINI_ZONES: MiniZone[] = ['wheelF', 'engine', 'wheelF', 'wheelR', 'cabin', 'wheelR'];
 
 export const MODULE_INFO: Record<ModuleType, { name: string; color: number; desc: string }> = {
   engine: { name: 'Động cơ', color: 0xe07b39, desc: 'Tốc độ tối đa & tăng tốc' },
   wheel: { name: 'Bánh xe', color: 0x4a4f58, desc: 'Khả năng lái, bám đường' },
-  seat: { name: 'Ghế ngồi', color: 0x4a7fb5, desc: 'Mỗi ghế nguyên vẹn +1% phế liệu' },
+  seat: { name: 'Ghế ngồi', color: 0x4a7fb5, desc: 'Nội thất 5 chỗ, +phế liệu' },
   armor: { name: 'Giáp xe', color: 0x5d8a4a, desc: 'Giảm sát thương va chạm' },
-  fuel: { name: 'Bình xăng', color: 0xd9b13b, desc: 'Dung tích & tiết kiệm nhiên liệu' },
   battery: { name: 'Ắc quy', color: 0x8a5fb0, desc: 'Cấp điện cho module (+10% chỉ số)' },
+};
+
+export const CELL_COLORS: Record<ModuleType, number> = {
+  engine: MODULE_INFO.engine.color,
+  wheel: MODULE_INFO.wheel.color,
+  seat: MODULE_INFO.seat.color,
+  armor: MODULE_INFO.armor.color,
+  battery: MODULE_INFO.battery.color,
 };
 
 export interface CellState {
@@ -34,22 +51,21 @@ export interface CarStats {
   speedMul: number;
   handlingMul: number;
   damageMul: number;
-  fuelMax: number;
-  fuelDrainMul: number;
   scrapMul: number;
 }
 
 /**
- * The car IS the 6x3 grid: every cell is both bodywork and an upgradeable,
- * damageable module. Later vehicles can ship 20-30 cells with the same rules.
+ * The car IS the module grid: every cell is both bodywork and an
+ * upgradeable, damageable module. Specs can grow to 20-30 cells later.
  */
 export class CarModules {
   readonly cells: CellState[] = [];
+  readonly spec: CarSpec;
   scrap: number = TUNING.startScrap;
-  fuel: number = TUNING.startFuel;
 
-  constructor() {
-    for (const type of LAYOUT) {
+  constructor(spec: CarSpec = SEDAN_SPEC) {
+    this.spec = spec;
+    for (const type of spec.layout) {
       this.cells.push({ type, hp: TUNING.cellMaxHp, maxHp: TUNING.cellMaxHp, level: 1, broken: false });
     }
   }
@@ -116,7 +132,6 @@ export class CarModules {
     let engine = 0;
     let wheel = 0;
     let armor = 0;
-    let fuelCells = 0;
     let seats = 0;
     let batteryBroken = false;
 
@@ -137,9 +152,6 @@ export class CarModules {
         case 'armor':
           armor += cell.level;
           break;
-        case 'fuel':
-          fuelCells += cell.level;
-          break;
         case 'seat':
           seats += 1;
           break;
@@ -148,12 +160,10 @@ export class CarModules {
       }
     }
 
-    let speedMul = 0.75 + 0.1 * engine;
-    let handlingMul = 0.7 + 0.08 * wheel;
-    let damageMul = 1.15 - 0.06 * armor;
-    const fuelMax = 80 + 15 * fuelCells;
-    const fuelDrainMul = Math.max(0.5, 1 - 0.07 * fuelCells);
-    const scrapMul = 1 + 0.012 * seats;
+    let speedMul = 0.7 + 0.12 * engine;
+    let handlingMul = 0.65 + 0.09 * wheel;
+    let damageMul = 1.1 - 0.07 * armor;
+    const scrapMul = 1 + 0.03 * seats;
 
     if (batteryBroken) {
       speedMul *= 0.9;
@@ -165,17 +175,7 @@ export class CarModules {
       speedMul: Math.max(0.3, speedMul),
       handlingMul: Math.max(0.4, handlingMul),
       damageMul: Math.max(0.4, damageMul),
-      fuelMax,
-      fuelDrainMul,
       scrapMul,
     };
-  }
-
-  addFuel(amount: number): void {
-    this.fuel = Math.min(this.stats().fuelMax, this.fuel + amount);
-  }
-
-  drainFuel(dtSeconds: number, drainMul: number): void {
-    this.fuel = Math.max(0, this.fuel - TUNING.fuelDrainPerSec * drainMul * dtSeconds);
   }
 }
