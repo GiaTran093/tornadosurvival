@@ -6,8 +6,9 @@ import { RoadScroller } from '../systems/RoadScroller.ts';
 import { TopCarModel } from '../systems/TopCarModel.ts';
 import { paintTextures } from '../textures.ts';
 
-const POI_NAMES = ['Trạm xăng', 'Siêu thị', 'Trang trại', 'Đồn cảnh sát', 'Khu nhà hoang'];
-const POI_TEX = ['bldgGas', 'bldgShop', 'bldgBarn', 'bldgPolice', 'building'];
+const POI_NAMES = ['Trạm xăng', 'Siêu thị', 'Đồn cảnh sát', 'Trang trại'];
+const POI_TEX = ['bldgGas', 'bldgShop', 'bldgPolice', 'bldgBarn'];
+const POI_SCENES = ['gas', 'supermarket', 'police', 'farm'];
 
 /**
  * Phase 1 driving layer: the car cruises an endless ruined highway.
@@ -162,7 +163,7 @@ export class DriveScene extends Phaser.Scene {
 
     const exploreBtn = this.makeChoice(0, 26, 'KHÁM PHÁ', 0x5d8a4a, () => {
       this.cleanupPoi();
-      this.scene.start('main');
+      this.scene.start(POI_SCENES[this.poiIndex]);
     });
     const skipBtn = this.makeChoice(0, 62, 'ĐI TIẾP', 0x4a4f58, () => {
       this.cleanupPoi();

@@ -11,9 +11,23 @@ export interface LootSpot {
   respawnAt: number;
 }
 
+export interface Gate {
+  /** POI scene key to enter. */
+  scene: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Where the player appears back in the overworld. */
+  returnX: number;
+  returnY: number;
+  label: string;
+}
+
 export interface WorldData {
   colliders: Phaser.Physics.Arcade.StaticGroup;
   loot: LootSpot[];
+  gates: Gate[];
   carSpawnX: number;
   carSpawnY: number;
   playerSpawnX: number;
@@ -59,34 +73,10 @@ const BUILDINGS: Prop[] = [
 ];
 
 /**
- * Themed props per POI — gas pumps, burnt wrecks, dead trees.
- * Non-solid unless marked (keeps walkways open).
+ * Themed props — POI contents live in their own scenes now, so the
+ * overworld only keeps sparse dead trees/ruins between locations.
  */
 const PROPS: Prop[] = [
-  // --- trạm xăng: canopy + cây xăng + xe cháy + cây đổ ---
-  { tex: 'canopy', x: 1180, y: 300, s: 1 },
-  { tex: 'gasPump', x: 1200, y: 340, s: 1.4 },
-  { tex: 'gasPump', x: 1250, y: 345, s: 1.4 },
-  { tex: 'gasPump', x: 1300, y: 340, s: 1.4 },
-  { tex: 'wreckCar', x: 1170, y: 420, s: 1.2 },
-  { tex: 'wreckCar', x: 1330, y: 400, s: 1.1 },
-  { tex: 'wreckProp', x: 1220, y: 430, s: 1 },
-  { tex: 'deadTree', x: 1160, y: 460, s: 1.1 },
-  { tex: 'deadTree', x: 1360, y: 450, s: 1 },
-  // --- siêu thị: xác xe + cây đổ quanh bãi ---
-  { tex: 'wreckProp', x: 330, y: 260, s: 1 },
-  { tex: 'deadTree', x: 160, y: 300, s: 1 },
-  { tex: 'deadTree', x: 380, y: 320, s: 1.1 },
-  // --- đồn cảnh sát ---
-  { tex: 'wreckProp', x: 1400, y: 660, s: 1 },
-  { tex: 'deadTree', x: 1240, y: 700, s: 1 },
-  // --- trang trại ---
-  { tex: 'deadTree', x: 380, y: 850, s: 1 },
-  { tex: 'wreckProp', x: 480, y: 900, s: 1 },
-  { tex: 'deadTree', x: 150, y: 950, s: 1.1 },
-  // --- nhà player ---
-  { tex: 'deadTree', x: 1420, y: 980, s: 1 },
-  // --- decor thưa giữa các POI (không chắn đường chính) ---
   { tex: 'deadTree', x: 550, y: 200, s: 0.9 },
   { tex: 'ruin', x: 900, y: 350, s: 1 },
   { tex: 'deadTree', x: 1050, y: 800, s: 1 },
@@ -94,41 +84,25 @@ const PROPS: Prop[] = [
   { tex: 'deadTree', x: 900, y: 1100, s: 0.9 },
   { tex: 'wreckProp', x: 200, y: 600, s: 1 },
   { tex: 'deadTree', x: 700, y: 700, s: 0.8 },
+  { tex: 'deadTree', x: 1150, y: 750, s: 1 },
+];
+
+/** Gates into each POI's standalone map. */
+const GATES: Gate[] = [
+  { scene: 'gas', x: 1180, y: 320, w: 140, h: 110, returnX: 1250, returnY: 450, label: 'Trạm xăng' },
+  { scene: 'supermarket', x: 210, y: 300, w: 140, h: 110, returnX: 290, returnY: 420, label: 'Siêu thị' },
+  { scene: 'police', x: 1250, y: 640, w: 140, h: 110, returnX: 1330, returnY: 800, label: 'Đồn cảnh sát' },
+  { scene: 'farm', x: 210, y: 840, w: 140, h: 110, returnX: 280, returnY: 1000, label: 'Trang trại' },
 ];
 
 const FARM_FIELD = { x: 320, y: 700, w: 400, h: 260 };
 
-/** Crate placements per POI. */
+/** Crate placements — only around home base; POI loot lives in POI scenes. */
 const LOOT_SPOTS: { x: number; y: number; pool: string }[] = [
-  // trạm xăng — nhiều đồ nhất
-  { x: 1190, y: 370, pool: 'gas' },
-  { x: 1260, y: 380, pool: 'gas' },
-  { x: 1320, y: 360, pool: 'gas' },
-  { x: 1230, y: 440, pool: 'gas' },
-  { x: 1180, y: 460, pool: 'gas' },
-  { x: 1340, y: 440, pool: 'gas' },
-  // siêu thị
-  { x: 230, y: 300, pool: 'supermarket' },
-  { x: 300, y: 260, pool: 'supermarket' },
-  { x: 170, y: 340, pool: 'supermarket' },
-  { x: 350, y: 350, pool: 'supermarket' },
-  { x: 250, y: 380, pool: 'supermarket' },
-  // đồn cảnh sát
-  { x: 1330, y: 700, pool: 'police' },
-  { x: 1400, y: 640, pool: 'police' },
-  { x: 1250, y: 680, pool: 'police' },
-  { x: 1380, y: 720, pool: 'police' },
-  { x: 1300, y: 750, pool: 'police' },
-  // trang trại
-  { x: 250, y: 880, pool: 'farm' },
-  { x: 400, y: 820, pool: 'farm' },
-  { x: 500, y: 950, pool: 'farm' },
-  { x: 350, y: 990, pool: 'farm' },
-  { x: 180, y: 780, pool: 'farm' },
-  // nhà player
   { x: 1250, y: 970, pool: 'home' },
   { x: 1400, y: 1000, pool: 'home' },
   { x: 1330, y: 1050, pool: 'home' },
+  { x: 1150, y: 1020, pool: 'home' },
 ];
 
 const SIGNS: [string, number, number][] = [
@@ -232,6 +206,7 @@ export class WorldMap {
     return {
       colliders,
       loot,
+      gates: GATES,
       carSpawnX: 1360,
       carSpawnY: 960,
       playerSpawnX: 1320,

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { CarModules, CELL_COLORS } from './Modules.ts';
+import { carModules } from '../state.ts';
 
 /**
  * Cutaway car visual: the physics sprite plus a live module grid drawn
@@ -20,8 +21,9 @@ export class CarRig {
     scene: Phaser.Scene,
     sprite: Phaser.Physics.Arcade.Sprite,
     onSelect: (index: number) => void,
+    modules?: CarModules,
   ) {
-    this.modules = new CarModules();
+    this.modules = modules ?? carModules;
     this.onSelect = onSelect;
 
     this.cellLayer = scene.add.container(sprite.x, sprite.y).setDepth(12);

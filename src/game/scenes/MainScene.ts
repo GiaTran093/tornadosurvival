@@ -4,7 +4,8 @@ import { CarRig } from '../car/CarRig.ts';
 import { DrivableCar } from '../objects/Car.ts';
 import { Player } from '../objects/Player.ts';
 import { WorldMap, LOOT_POOLS, type WorldData } from '../world/WorldMap.ts';
-import { Inventory, ITEMS } from '../items/Items.ts';
+import { ITEMS } from '../items/Items.ts';
+import { inventory, carModules, worldState } from '../state.ts';
 import { InventoryPanel, GaragePanel } from '../ui/Panels.ts';
 import { TopCarModel } from '../systems/TopCarModel.ts';
 import { paintTextures } from '../textures.ts';
@@ -20,7 +21,6 @@ export class MainScene extends Phaser.Scene {
   private player!: Player;
   private car!: DrivableCar;
   private rig!: CarRig;
-  private inventory = new Inventory();
   private invPanel!: InventoryPanel;
   private garage!: GaragePanel;
   topModel!: TopCarModel;
@@ -41,13 +41,19 @@ export class MainScene extends Phaser.Scene {
     super('main');
   }
 
-  create(): void {
+  create(data?: { px?: number; py?: number }): void {
     paintTextures(this);
     this.world = WorldMap.build(this);
 
-    this.player = new Player(this, this.world.playerSpawnX, this.world.playerSpawnY);
+    const spawnX = data?.px ?? this.world.playerSpawnX;
+    const spawnY = data?.py ?? this.world.playerSpawnY;
+    this.player = new Player(this, spawnX, spawnY);
     this.car = new DrivableCar(this, this.world.carSpawnX, this.world.carSpawnY, () => this.rig.modules.stats());
-    this.rig = new CarRig(this, this.car.sprite, (i) => this.onCellTap(i));
+    this.car.fuel = worldState.fuel;
+    this.events.once('shutdown', () => {
+      worldState.fuel = this.car.fuel;
+    });
+    this.rig = new CarRig(this, this.car.sprite, (i) => this.onCellTap(i), carModules);
     this.topModel = new TopCarModel(this, GAME.width - 46, 40);
 
     this.physics.add.collider(this.player.sprite, this.world.colliders);
@@ -70,9 +76,10 @@ export class MainScene extends Phaser.Scene {
     this.interactBtn = this.makeHudButton(GAME.width / 2 - 70, GAME.height - 34, 140, 'VÀO XE', () => this.toggleVehicle());
     this.garageBtn = this.makeHudButton(GAME.width / 2 + 10, GAME.height - 34, 100, 'GARA', () => this.garage.show());
     this.garageBtn.setVisible(false);
+    this.makeHudButton(10, GAME.height - 34, 100, 'LÊN ĐƯỜNG', () => this.scene.start('drive'));
 
-    this.invPanel = new InventoryPanel(this, this.inventory, (id) => this.useItem(id));
-    this.garage = new GaragePanel(this, this.rig, this.inventory, () => this.refreshHud());
+    this.invPanel = new InventoryPanel(this, inventory, (id) => this.useItem(id));
+    this.garage = new GaragePanel(this, this.rig, inventory, () => this.refreshHud());
 
     // input
     this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,E,SPACE') as { [k: string]: Phaser.Input.Keyboard.Key };
@@ -176,10 +183,10 @@ export class MainScene extends Phaser.Scene {
     if (def.kind === 'fuel') {
       const amount = itemId === 'fuel_can' ? TUNING.fuelPerCan : TUNING.fuelPerBottle;
       this.car.addFuel(amount);
-      this.inventory.remove(itemId, 1);
+      inventory.remove(itemId, 1);
       this.floatText(this.car.sprite.x, this.car.sprite.y - 40, `+${amount} xăng`);
     } else if (def.kind === 'food') {
-      this.inventory.remove(itemId, 1);
+      inventory.remove(itemId, 1);
       this.floatText(this.player.position.x, this.player.position.y - 20, 'Đã ăn');
     } else {
       this.floatText(this.player.position.x, this.player.position.y - 20, def.name);
@@ -232,7 +239,7 @@ export class MainScene extends Phaser.Scene {
     this.gardenTimer += dt;
     if (this.gardenTimer >= MainScene.GARDEN_PERIOD) {
       this.gardenTimer = 0;
-      this.inventory.add('food_can', levels);
+      inventory.add('food_can', levels);
       this.floatText(this.car.sprite.x, this.car.sprite.y - 50, `+${levels} đồ hộp (vườn)`);
       this.invPanel.refresh();
     }
@@ -267,13 +274,22 @@ export class MainScene extends Phaser.Scene {
       if (Phaser.Math.Distance.Between(p.x, p.y, spot.x, spot.y) < 26) {
         const pool = LOOT_POOLS[spot.pool] ?? LOOT_POOLS.interior;
         const itemId = pool[Math.floor(Math.random() * pool.length)];
-        this.inventory.add(itemId);
+        inventory.add(itemId);
         spot.taken = true;
         spot.sprite.setVisible(false);
         spot.glow.setVisible(false);
         spot.respawnAt = this.time.now + TUNING.lootRespawnMs;
         this.floatText(spot.x, spot.y - 16, `+${ITEMS[itemId].name}`);
         this.invPanel.refresh();
+      }
+    }
+
+    // POI gates -> enter that POI's standalone map
+    for (const gate of this.world.gates) {
+      if (p.x > gate.x && p.x < gate.x + gate.w && p.y > gate.y && p.y < gate.y + gate.h) {
+        this.floatText(gate.x + gate.w / 2, gate.y - 10, `Vào ${gate.label}`);
+        this.scene.start(gate.scene);
+        return;
       }
     }
   }

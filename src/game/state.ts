@@ -1,0 +1,13 @@
+import { CarModules } from './car/Modules.ts';
+import { Inventory } from './items/Items.ts';
+
+/**
+ * Cross-scene persistent state. Phaser scenes restart on every map
+ * transition, so anything that must survive (bag, car modules, fuel)
+ * lives here as module singletons.
+ */
+export const inventory = new Inventory();
+export const carModules = new CarModules();
+export const worldState = {
+  fuel: 100,
+};
