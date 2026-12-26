@@ -169,6 +169,45 @@ export function paintTextures(scene: Phaser.Scene): void {
     g.fillRect(46, 20, 10, 8);
   });
 
+  // Gas station props
+  stamp(scene, 'gasPump', 14, 20, (g) => {
+    g.fillStyle(0x8a2f27);
+    g.fillRect(2, 0, 10, 20);
+    g.fillStyle(0xd9d9d9);
+    g.fillRect(4, 2, 6, 6);
+    g.fillStyle(0xf4d35e);
+    g.fillRect(4, 10, 6, 3);
+    g.fillStyle(0x3d3830);
+    g.fillRect(1, 18, 12, 2);
+  });
+
+  stamp(scene, 'canopy', 96, 44, (g) => {
+    g.fillStyle(0x8a2f27);
+    g.fillRect(0, 0, 96, 10);
+    g.fillStyle(0xd9d9d9);
+    g.fillRect(0, 10, 96, 3);
+    g.fillStyle(0x55585e);
+    g.fillRect(8, 13, 5, 31);
+    g.fillRect(83, 13, 5, 31);
+    g.fillStyle(0xf4d35e, 0.8);
+    g.fillRect(20, 4, 12, 3);
+    g.fillRect(64, 4, 12, 3);
+  });
+
+  stamp(scene, 'wreckCar', 36, 22, (g) => {
+    g.fillStyle(0x3a2f28);
+    g.fillRect(2, 6, 30, 12);
+    g.fillStyle(0x2c241e);
+    g.fillRect(8, 0, 18, 8);
+    g.fillStyle(0x1c1c22);
+    g.fillRect(4, 8, 8, 8);
+    g.fillRect(22, 8, 8, 8);
+    g.fillStyle(0x6d7178);
+    g.fillRect(6, 4, 6, 3);
+    g.fillStyle(0xe07b39, 0.5);
+    g.fillRect(14, 12, 5, 4);
+  });
+
   // Scenery: ruined buildings and street props (post-climate-change vibes)
   stamp(scene, 'building', 44, 64, (g) => {
     g.fillStyle(0x5d5648);

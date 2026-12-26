@@ -52,6 +52,8 @@ export class MainScene extends Phaser.Scene {
 
     this.physics.add.collider(this.player.sprite, this.world.colliders);
     this.physics.add.collider(this.car.sprite, this.world.colliders);
+    // IMPORTANT: default arcade bounds = screen size; must cover the whole map
+    this.physics.world.setBounds(0, 0, WORLD.width, WORLD.height);
 
     this.cameras.main.setBounds(0, 0, WORLD.width, WORLD.height);
     this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
@@ -256,15 +258,6 @@ export class MainScene extends Phaser.Scene {
     this.player.update();
 
     const p = this.player.position;
-
-    // doors
-    for (const door of this.world.doors) {
-      if (p.x > door.x && p.x < door.x + door.w && p.y > door.y && p.y < door.y + door.h) {
-        this.player.sprite.setPosition(door.targetX, door.targetY);
-        this.floatText(door.targetX, door.targetY - 20, door.label);
-        break;
-      }
-    }
 
     // loot pickup
     for (const spot of this.world.loot) {

@@ -13,9 +13,7 @@ export const ROAD = {
 
 export const WORLD = {
   width: 1600,
-  height: 1800,
-  /** Y below this line is the sealed "interior rooms" strip. */
-  interiorWallY: 1100,
+  height: 1400,
 } as const;
 
 export const TUNING = {
