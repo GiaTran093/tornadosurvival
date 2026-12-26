@@ -13,13 +13,35 @@ export interface PoiDef {
 
 // helpers to keep defs readable
 const dirt = (w: number, h: number): SubMapDef['fills'] => [[0, 0, w, h, T.dirt]];
-const fenceBorder = (w: number, h: number, gapX: number, gapW: number): SubMapDef['fills'] => [
-  [0, 0, w, 1, T.fence],
-  [0, h - 1, gapX, 1, T.fence],
-  [gapX + gapW, h - 1, w - gapX - gapW, 1, T.fence],
-  [0, 0, 1, h, T.fence],
-  [w - 1, 0, 1, h, T.fence],
-  [gapX, h - 2, gapW, 2, T.mat],
+
+/** Fence border with gaps [tileX, tileW] along the bottom edge (gates). */
+const fenceBorder = (w: number, h: number, gaps: [number, number][]): SubMapDef['fills'] => {
+  const bottom: SubMapDef['fills'] = [];
+  let x = 0;
+  for (const [gx, gw] of gaps) {
+    if (gx > x) {
+      bottom.push([x, h - 1, gx - x, 1, T.fence]);
+    }
+    x = gx + gw;
+  }
+  if (x < w) {
+    bottom.push([x, h - 1, w - x, 1, T.fence]);
+  }
+  return [
+    [0, 0, w, 1, T.fence],
+    ...bottom,
+    [0, 0, 1, h, T.fence],
+    [w - 1, 0, 1, h, T.fence],
+  ];
+};
+
+// Interior wall box helper (walls on the border, wood floor inside).
+const roomShell = (w: number, h: number): SubMapDef['fills'] => [
+  [1, 1, w - 2, h - 2, T.wood],
+  [0, 0, w, 1, T.wall],
+  [0, h - 1, w, 1, T.wall],
+  [0, 0, 1, h, T.wall],
+  [w - 1, 0, 1, h, T.wall],
 ];
 
 const POIS: Record<PoiId, PoiDef> = {
@@ -27,42 +49,45 @@ const POIS: Record<PoiId, PoiDef> = {
     name: 'Trạm xăng',
     ret: [1250, 460],
     outdoor: {
-      w: 46, h: 34,
+      w: 36, h: 26,
       fills: [
-        ...dirt(46, 34),
-        [10, 7, 22, 13, T.concrete], // bãi bê tông
-        [20, 20, 6, 13, T.path], // đường từ cổng vào bãi
-        ...fenceBorder(46, 34, 20, 6),
+        ...dirt(36, 26),
+        [8, 5, 20, 11, T.concrete], // bãi bê tông
+        [16, 16, 4, 9, T.path], // đường từ cổng vào bãi
+        ...fenceBorder(36, 26, [[4, 4], [15, 5]]), // lối ra (trái) + cổng vào (giữa)
       ],
       props: [
-        { tex: 'canopy', x: 300, y: 190, s: 1 },
-        { tex: 'gasPump', x: 280, y: 250, s: 1.4 },
-        { tex: 'gasPump', x: 350, y: 255, s: 1.4 },
-        { tex: 'gasPump', x: 420, y: 250, s: 1.4 },
-        { tex: 'wreckCar', x: 240, y: 330, s: 1.2 },
-        { tex: 'wreckCar', x: 480, y: 320, s: 1.1 },
-        { tex: 'wreckProp', x: 400, y: 380, s: 1 },
-        { tex: 'deadTree', x: 200, y: 420, s: 1.1 },
-        { tex: 'deadTree', x: 540, y: 430, s: 1 },
-        { tex: 'ruin', x: 520, y: 140, s: 1 },
+        { tex: 'canopy', x: 270, y: 118, s: 1 },
+        { tex: 'gasPump', x: 295, y: 168, s: 1.3 },
+        { tex: 'gasPump', x: 345, y: 173, s: 1.3 },
+        { tex: 'gasPump', x: 395, y: 168, s: 1.3 },
+        { tex: 'wreckCar', x: 170, y: 300, s: 1.1 },
+        { tex: 'wreckCar', x: 430, y: 292, s: 1 },
+        { tex: 'wreckProp', x: 490, y: 330, s: 1 },
+        { tex: 'deadTree', x: 110, y: 345, s: 1 },
+        { tex: 'deadTree', x: 520, y: 190, s: 1 },
+        { tex: 'deadTree', x: 60, y: 210, s: 0.9 },
+        { tex: 'pole', x: 230, y: 305, s: 1 },
+        { tex: 'pole', x: 460, y: 355, s: 1 },
       ],
-      buildings: [{ tex: 'bldgGas', x: 330, y: 100, w: 56, h: 44 }],
-      doors: [{ x: 335, y: 140, w: 20, h: 14, to: 'indoor', label: 'Vào văn phòng' }],
+      buildings: [
+        { tex: 'bldgGas', x: 285, y: 70, w: 56, h: 44 }, // văn phòng — vào được
+        { tex: 'building', x: 90, y: 60, w: 44, h: 64 }, // nhà đổ nát
+        { tex: 'ruin', x: 480, y: 215, w: 28, h: 22 }, // đống đổ nát
+      ],
+      doors: [{ x: 300, y: 106, w: 26, h: 16, to: 'indoor', label: 'Vào văn phòng' }],
       loot: [
-        { x: 250, y: 330, pool: 'gas' },
-        { x: 420, y: 350, pool: 'gas' },
-        { x: 500, y: 300, pool: 'gas' },
+        { x: 180, y: 320, pool: 'gas' },
+        { x: 360, y: 325, pool: 'gas' },
+        { x: 450, y: 255, pool: 'gas' },
+        { x: 140, y: 275, pool: 'gas' },
       ],
-      spawn: [368, 470],
+      spawn: [288, 352],
     },
     indoor: {
       w: 30, h: 20,
       fills: [
-        [0, 0, 30, 20, T.wood],
-        [0, 0, 30, 1, T.wall],
-        [0, 19, 30, 1, T.wall],
-        [0, 0, 1, 20, T.wall],
-        [29, 0, 1, 20, T.wall],
+        ...roomShell(30, 20),
         [4, 4, 22, 1, T.counter], // quầy thu ngân
         [4, 13, 7, 1, T.shelf],
         [19, 13, 7, 1, T.shelf],
@@ -86,40 +111,42 @@ const POIS: Record<PoiId, PoiDef> = {
     name: 'Siêu thị',
     ret: [290, 430],
     outdoor: {
-      w: 48, h: 35,
+      w: 36, h: 26,
       fills: [
-        ...dirt(48, 35),
-        [8, 6, 32, 17, T.concrete], // bãi đỗ xe
-        [23, 23, 6, 11, T.path],
-        ...fenceBorder(48, 35, 21, 6),
+        ...dirt(36, 26),
+        [6, 4, 24, 14, T.concrete], // bãi đỗ xe
+        [16, 16, 4, 9, T.path],
+        ...fenceBorder(36, 26, [[4, 4], [15, 5]]),
       ],
       props: [
-        { tex: 'wreckProp', x: 260, y: 250, s: 1 },
-        { tex: 'wreckProp', x: 520, y: 230, s: 1 },
-        { tex: 'deadTree', x: 180, y: 380, s: 1 },
-        { tex: 'deadTree', x: 640, y: 400, s: 1.1 },
-        { tex: 'ruin', x: 680, y: 140, s: 1 },
+        { tex: 'wreckProp', x: 170, y: 305, s: 1 },
+        { tex: 'wreckProp', x: 420, y: 315, s: 1 },
+        { tex: 'wreckProp', x: 520, y: 150, s: 1 },
+        { tex: 'wreckCar', x: 480, y: 320, s: 1 },
+        { tex: 'deadTree', x: 120, y: 345, s: 1 },
+        { tex: 'deadTree', x: 545, y: 330, s: 1.1 },
+        { tex: 'ruin', x: 60, y: 300, s: 1 },
+        { tex: 'pole', x: 250, y: 335, s: 1 },
+        { tex: 'pole', x: 470, y: 365, s: 1 },
       ],
       buildings: [
-        { tex: 'bldgShop', x: 300, y: 110, w: 72, h: 56 },
-        { tex: 'building', x: 600, y: 100, w: 44, h: 64 },
+        { tex: 'bldgShop', x: 250, y: 60, w: 72, h: 56 }, // cửa hàng — vào được
+        { tex: 'building', x: 90, y: 70, w: 44, h: 64 }, // nhà đổ nát
+        { tex: 'ruin', x: 470, y: 230, w: 28, h: 22 },
       ],
-      doors: [{ x: 330, y: 160, w: 22, h: 14, to: 'indoor', label: 'Vào cửa hàng' }],
+      doors: [{ x: 272, y: 110, w: 30, h: 16, to: 'indoor', label: 'Vào cửa hàng' }],
       loot: [
-        { x: 250, y: 300, pool: 'supermarket' },
-        { x: 450, y: 280, pool: 'supermarket' },
-        { x: 600, y: 350, pool: 'supermarket' },
+        { x: 180, y: 330, pool: 'supermarket' },
+        { x: 380, y: 335, pool: 'supermarket' },
+        { x: 510, y: 280, pool: 'supermarket' },
+        { x: 150, y: 255, pool: 'supermarket' },
       ],
-      spawn: [384, 490],
+      spawn: [288, 352],
     },
     indoor: {
       w: 38, h: 24,
       fills: [
-        [0, 0, 38, 24, T.wood],
-        [0, 0, 38, 1, T.wall],
-        [0, 23, 38, 1, T.wall],
-        [0, 0, 1, 24, T.wall],
-        [37, 0, 1, 24, T.wall],
+        ...roomShell(38, 24),
         // kệ hàng 2 dãy
         [4, 4, 12, 1, T.shelf],
         [4, 10, 12, 1, T.shelf],
@@ -147,37 +174,41 @@ const POIS: Record<PoiId, PoiDef> = {
     name: 'Đồn cảnh sát',
     ret: [1330, 810],
     outdoor: {
-      w: 44, h: 33,
+      w: 36, h: 26,
       fills: [
-        ...dirt(44, 33),
-        [8, 6, 26, 15, T.concrete],
-        [21, 21, 5, 10, T.path],
-        ...fenceBorder(44, 33, 19, 6),
+        ...dirt(36, 26),
+        [7, 5, 22, 13, T.concrete],
+        [16, 16, 4, 9, T.path],
+        ...fenceBorder(36, 26, [[4, 4], [15, 5]]),
       ],
       props: [
-        { tex: 'wreckProp', x: 220, y: 300, s: 1 },
-        { tex: 'wreckProp', x: 480, y: 280, s: 1 },
-        { tex: 'deadTree', x: 180, y: 420, s: 1 },
-        { tex: 'deadTree', x: 540, y: 430, s: 1 },
-        { tex: 'ruin', x: 560, y: 160, s: 1 },
+        { tex: 'wreckProp', x: 170, y: 310, s: 1 },
+        { tex: 'wreckProp', x: 430, y: 300, s: 1 },
+        { tex: 'wreckCar', x: 500, y: 340, s: 1 },
+        { tex: 'deadTree', x: 120, y: 350, s: 1 },
+        { tex: 'deadTree', x: 540, y: 200, s: 1 },
+        { tex: 'ruin', x: 70, y: 280, s: 1 },
+        { tex: 'pole', x: 240, y: 340, s: 1 },
+        { tex: 'pole', x: 480, y: 370, s: 1 },
       ],
-      buildings: [{ tex: 'bldgPolice', x: 320, y: 100, w: 64, h: 52 }],
-      doors: [{ x: 330, y: 148, w: 20, h: 14, to: 'indoor', label: 'Vào đồn' }],
+      buildings: [
+        { tex: 'bldgPolice', x: 255, y: 65, w: 64, h: 52 }, // đồn — vào được
+        { tex: 'building', x: 400, y: 75, w: 44, h: 64 }, // nhà đổ nát
+        { tex: 'ruin', x: 120, y: 200, w: 28, h: 22 },
+      ],
+      doors: [{ x: 272, y: 110, w: 28, h: 16, to: 'indoor', label: 'Vào đồn' }],
       loot: [
-        { x: 250, y: 330, pool: 'police' },
-        { x: 460, y: 340, pool: 'police' },
-        { x: 540, y: 300, pool: 'police' },
+        { x: 160, y: 325, pool: 'police' },
+        { x: 370, y: 330, pool: 'police' },
+        { x: 480, y: 265, pool: 'police' },
+        { x: 200, y: 270, pool: 'police' },
       ],
-      spawn: [352, 470],
+      spawn: [288, 352],
     },
     indoor: {
       w: 28, h: 20,
       fills: [
-        [0, 0, 28, 20, T.wood],
-        [0, 0, 28, 1, T.wall],
-        [0, 19, 28, 1, T.wall],
-        [0, 0, 1, 20, T.wall],
-        [27, 0, 1, 20, T.wall],
+        ...roomShell(28, 20),
         [4, 4, 18, 1, T.counter],
         [4, 12, 6, 1, T.shelf],
         [18, 12, 6, 1, T.shelf],
@@ -200,42 +231,46 @@ const POIS: Record<PoiId, PoiDef> = {
     name: 'Trang trại',
     ret: [280, 1010],
     outdoor: {
-      w: 50, h: 36,
+      w: 38, h: 26,
       fills: [
-        ...dirt(50, 36),
-        [6, 5, 30, 18, T.path], // luống đất khô (path = đất trồng)
-        [5, 4, 32, 20, T.dirt],
-        // hàng cây xen kẽ
-        [8, 8, 24, 1, T.dirt],
-        [8, 13, 24, 1, T.dirt],
-        [8, 18, 24, 1, T.dirt],
-        ...fenceBorder(50, 36, 22, 6),
+        ...dirt(38, 26),
+        // luống đất khô: các dải path xen kẽ
+        [5, 4, 22, 2, T.path],
+        [5, 7, 22, 2, T.path],
+        [5, 10, 22, 2, T.path],
+        [5, 13, 22, 2, T.path],
+        [5, 16, 22, 2, T.path],
+        [17, 17, 4, 8, T.path], // đường từ cổng vào
+        ...fenceBorder(38, 26, [[4, 4], [16, 6]]),
       ],
       props: [
-        { tex: 'deadTree', x: 200, y: 300, s: 1.1 },
-        { tex: 'deadTree', x: 600, y: 280, s: 1 },
-        { tex: 'deadTree', x: 480, y: 420, s: 0.9 },
-        { tex: 'wreckProp', x: 680, y: 380, s: 1 },
-        { tex: 'ruin', x: 240, y: 460, s: 1 },
+        { tex: 'deadTree', x: 150, y: 300, s: 1.1 },
+        { tex: 'deadTree', x: 330, y: 280, s: 1 },
+        { tex: 'deadTree', x: 540, y: 320, s: 0.9 },
+        { tex: 'wreckProp', x: 560, y: 360, s: 1 },
+        { tex: 'ruin', x: 420, y: 350, s: 1 },
+        { tex: 'pole', x: 200, y: 360, s: 1 },
+        { tex: 'pole', x: 520, y: 250, s: 1 },
       ],
-      buildings: [{ tex: 'bldgBarn', x: 340, y: 100, w: 64, h: 48 }],
-      doors: [{ x: 350, y: 142, w: 20, h: 14, to: 'indoor', label: 'Vào nhà kho' }],
+      buildings: [
+        { tex: 'bldgBarn', x: 430, y: 70, w: 64, h: 48 }, // nhà kho — vào được
+        { tex: 'building', x: 80, y: 80, w: 44, h: 64 }, // nhà nông trại đổ
+        { tex: 'ruin', x: 300, y: 210, w: 28, h: 22 },
+      ],
+      doors: [{ x: 448, y: 110, w: 30, h: 16, to: 'indoor', label: 'Vào nhà kho' }],
       loot: [
-        { x: 240, y: 320, pool: 'farm' },
-        { x: 420, y: 330, pool: 'farm' },
-        { x: 560, y: 360, pool: 'farm' },
-        { x: 300, y: 470, pool: 'farm' },
+        { x: 160, y: 330, pool: 'farm' },
+        { x: 300, y: 340, pool: 'farm' },
+        { x: 520, y: 310, pool: 'farm' },
+        { x: 220, y: 260, pool: 'farm' },
+        { x: 380, y: 365, pool: 'farm' },
       ],
-      spawn: [400, 540],
+      spawn: [304, 352],
     },
     indoor: {
       w: 30, h: 20,
       fills: [
-        [0, 0, 30, 20, T.wood],
-        [0, 0, 30, 1, T.wall],
-        [0, 19, 30, 1, T.wall],
-        [0, 0, 1, 20, T.wall],
-        [29, 0, 1, 20, T.wall],
+        ...roomShell(30, 20),
         [4, 4, 10, 2, T.shelf], // kệ cỏ khô
         [16, 4, 10, 2, T.shelf],
         [4, 12, 10, 2, T.shelf],

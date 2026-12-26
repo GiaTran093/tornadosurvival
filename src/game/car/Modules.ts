@@ -29,7 +29,7 @@ export const MODULE_INFO: Record<ModuleType, { name: string; color: number; desc
   seat: { name: 'Ghế ngồi', color: 0x4a7fb5, desc: 'Nội thất, +điểm sinh tồn' },
   armor: { name: 'Giáp xe', color: 0x5d8a4a, desc: 'Giảm sát thương va chạm' },
   battery: { name: 'Ắc quy', color: 0x8a5fb0, desc: 'Cấp điện cho module (+10% chỉ số)' },
-  garden: { name: 'Chậu rau', color: 0x4a9e4a, desc: 'Trồng thực phẩm trên xe' },
+  garden: { name: 'Vườn xe', color: 0x4a9e4a, desc: 'Chậu rau tự trồng thực phẩm — mỗi chậu +1 đồ hộp/vụ' },
 };
 
 export const CELL_COLORS: Record<ModuleType, number> = {
@@ -48,7 +48,12 @@ export interface CellState {
   /** Parts found in the world raise this tier (1..moduleMaxLevel). */
   level: number;
   broken: boolean;
+  /** Garden cells only: number of planters mounted (each grows food). */
+  planters: number;
 }
+
+/** Max planters a single garden cell can hold. */
+export const GARDEN_MAX_PLANTERS = 4;
 
 export interface CarStats {
   speedMul: number;
@@ -69,7 +74,14 @@ export class CarModules {
   constructor(spec: CarSpec = SEDAN_SPEC) {
     this.spec = spec;
     for (const type of spec.layout) {
-      this.cells.push({ type, hp: TUNING.cellMaxHp, maxHp: TUNING.cellMaxHp, level: 1, broken: false });
+      this.cells.push({
+        type,
+        hp: TUNING.cellMaxHp,
+        maxHp: TUNING.cellMaxHp,
+        level: 1,
+        broken: false,
+        planters: type === 'garden' ? 1 : 0,
+      });
     }
   }
 
@@ -97,18 +109,35 @@ export class CarModules {
 
   /**
    * Install a looted part into a cell. `tier` is the part's quality.
-   * Returns the previous level so the UI can show the upgrade delta.
+   * Garden cells don't level up — each planter item mounts +1 luống
+   * (planter_big mounts +2), expanding the car's self-sustaining garden.
    */
   installPart(index: number, tier: number): number | null {
     const cell = this.cells[index];
     if (!cell) {
       return null;
     }
-    const prev = cell.level;
-    cell.level = Math.max(cell.level, Math.min(tier, TUNING.moduleMaxLevel));
+    const prev = cell.type === 'garden' ? cell.planters : cell.level;
+    if (cell.type === 'garden') {
+      cell.planters = Math.min(GARDEN_MAX_PLANTERS, cell.planters + (tier >= 2 ? 2 : 1));
+      cell.level = Math.max(cell.level, Math.min(tier, TUNING.moduleMaxLevel));
+    } else {
+      cell.level = Math.max(cell.level, Math.min(tier, TUNING.moduleMaxLevel));
+    }
     cell.broken = false;
     cell.hp = cell.maxHp;
     return prev;
+  }
+
+  /** Total mounted planters across all intact garden cells. */
+  planterCount(): number {
+    let n = 0;
+    for (const cell of this.cells) {
+      if (cell.type === 'garden' && !cell.broken) {
+        n += cell.planters;
+      }
+    }
+    return n;
   }
 
   /** Aggregate effect of all intact modules on driving performance. */
@@ -117,6 +146,7 @@ export class CarModules {
     let wheel = 0;
     let armor = 0;
     let seats = 0;
+    let planters = 0;
     let batteryBroken = false;
 
     for (let i = 0; i < this.cells.length; i += 1) {
@@ -142,8 +172,10 @@ export class CarModules {
         case 'seat':
           seats += 1;
           break;
-        case 'battery':
         case 'garden':
+          planters += cell.planters;
+          break;
+        case 'battery':
           break;
       }
     }
@@ -151,7 +183,7 @@ export class CarModules {
     let speedMul = 0.7 + 0.12 * engine;
     let handlingMul = 0.65 + 0.09 * wheel;
     let damageMul = 1.1 - 0.07 * armor;
-    const survivalMul = 1 + 0.05 * seats;
+    const survivalMul = 1 + 0.05 * seats + 0.03 * planters;
 
     if (batteryBroken) {
       speedMul *= 0.9;

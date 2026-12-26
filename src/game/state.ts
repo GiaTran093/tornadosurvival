@@ -10,4 +10,6 @@ export const inventory = new Inventory();
 export const carModules = new CarModules();
 export const worldState = {
   fuel: 100,
+  /** Where a POI exit should return the player: overworld or driving. */
+  returnTo: 'main' as 'main' | 'drive',
 };

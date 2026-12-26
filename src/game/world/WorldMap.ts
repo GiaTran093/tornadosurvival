@@ -9,6 +9,10 @@ export interface LootSpot {
   glow: Phaser.GameObjects.Rectangle;
   taken: boolean;
   respawnAt: number;
+  /** Rolled item awaiting the player's pick/skip choice. */
+  offer?: string;
+  /** Player declined this crate — don't re-prompt until they walk away. */
+  declined?: boolean;
 }
 
 export interface Gate {
@@ -41,6 +45,7 @@ export const LOOT_POOLS: Record<string, string[]> = {
   police: ['medkit', 'part_armor_2', 'fuel_bottle', 'food_can', 'jerky'],
   farm: ['food_can', 'bread', 'part_wheel_2', 'part_wheel_3', 'planter'],
   home: ['part_engine_1', 'part_engine_2', 'food_can', 'fuel_bottle', 'planter', 'jerky'],
+  interior: ['medkit', 'part_engine_1', 'part_seat_2', 'food_can', 'jerky', 'planter', 'part_wheel_2'],
 };
 
 // ---------- MAP: một thế giới duy nhất, POI là khu vực ngoài trời ----------

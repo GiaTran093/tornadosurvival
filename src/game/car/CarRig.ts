@@ -98,7 +98,9 @@ export class CarRig {
       const b = (base & 0xff) * (0.35 + 0.65 * hpFrac);
       this.cells[i].setFillStyle(cell.broken ? 0x1c1c22 : Phaser.Display.Color.GetColor(r, g, b));
       this.cellBg[i].setFillStyle(i === this.selected ? 0xf6f1de : 0x14161c);
-      this.levelTexts[i].setText(cell.level > 1 ? `${cell.level}` : cell.broken ? 'X' : '');
+      const lvText =
+        cell.type === 'garden' ? (cell.planters > 1 ? `${cell.planters}` : cell.broken ? 'X' : '') : cell.level > 1 ? `${cell.level}` : cell.broken ? 'X' : '';
+      this.levelTexts[i].setText(lvText);
       this.levelTexts[i].setColor(cell.broken ? '#e63946' : '#f6f1de');
     }
   }

@@ -4,8 +4,8 @@ import { Player } from '../objects/Player.ts';
 import { poiDef, type PoiId } from '../world/PoiMaps.ts';
 import { buildTileLayer, makeTileset, type SubMapDef } from '../world/TileKit.ts';
 import { LOOT_POOLS, type LootSpot } from '../world/WorldMap.ts';
-import { inventory } from '../state.ts';
-import { InventoryPanel } from '../ui/Panels.ts';
+import { inventory, carModules, worldState } from '../state.ts';
+import { InventoryPanel, showLootPrompt, installCompareLines } from '../ui/Panels.ts';
 import { ITEMS } from '../items/Items.ts';
 import { paintTextures } from '../textures.ts';
 
@@ -14,8 +14,8 @@ type SubKey = 'outdoor' | 'indoor';
 /**
  * Standalone POI map (Pokemon-style): an outdoor lot with fences, props
  * and a building; the building door leads to a tile-based interior
- * (counters, shelves). Exit at the gate offers: back to overworld or
- * back to the driving mode.
+ * (counters, shelves). Walking into the exit gate auto-returns to
+ * wherever the player came from (overworld or the driving road).
  */
 export class PoiScene extends Phaser.Scene {
   private readonly poiId: PoiId;
@@ -32,7 +32,8 @@ export class PoiScene extends Phaser.Scene {
   private loot: LootSpot[] = [];
   private doors: { zone: Phaser.GameObjects.Zone; to: SubKey; w: number; h: number }[] = [];
   private exitZone!: Phaser.GameObjects.Zone;
-  private exitPromptOpen = false;
+  private lootPrompt: Phaser.GameObjects.Container | null = null;
+  private def!: ReturnType<typeof poiDef>;
 
   constructor(key: string, poiId: PoiId) {
     super(key);
@@ -42,7 +43,8 @@ export class PoiScene extends Phaser.Scene {
   create(): void {
     paintTextures(this);
     makeTileset(this);
-    const def = poiDef(this.poiId);
+    this.def = poiDef(this.poiId);
+    const def = this.def;
 
     this.colliders = this.physics.add.staticGroup();
     this.player = new Player(this, def.outdoor.spawn[0], def.outdoor.spawn[1]);
@@ -52,8 +54,20 @@ export class PoiScene extends Phaser.Scene {
 
     this.buildSubMap('outdoor');
 
-    // exit zone at the bottom gate (well away from spawn)
-    this.exitZone = this.add.zone(def.outdoor.w * 16 / 2, def.outdoor.h * 16 - 30, 110, 34);
+    // exit gate at the bottom-left fence gap (far from spawn)
+    const ex = def.outdoor.w * 16 * 0.17;
+    const ey = def.outdoor.h * 16 - 18;
+    this.exitZone = this.add.zone(ex, ey, 76, 30);
+    this.add
+      .text(ex - 30, ey - 26, '< LỐI RA', {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        color: '#f6f1de',
+        backgroundColor: '#00000088',
+        padding: { x: 3, y: 1 },
+      })
+      .setOrigin(0.5)
+      .setDepth(6);
 
     this.invPanel = new InventoryPanel(this, inventory, (id) => this.useItem(id));
 
@@ -79,7 +93,7 @@ export class PoiScene extends Phaser.Scene {
     this.input.on('pointerupoutside', clearJoy);
 
     this.add
-      .text(GAME.width / 2, GAME.height - 20, 'Đi bộ thu gom đồ • Vào nhà khám phá • Cổng dưới = lối ra', {
+      .text(GAME.width / 2, GAME.height - 20, 'Đi bộ thu gom đồ • Vào nhà khám phá • < LỐI RA để quay về', {
         fontFamily: 'monospace',
         fontSize: '11px',
         color: '#f6f1de',
@@ -195,46 +209,32 @@ export class PoiScene extends Phaser.Scene {
     this.tweens.add({ targets: t, y: t.y - 26, alpha: 0, duration: 1200, onComplete: () => t.destroy() });
   }
 
-  private openExitChoice(): void {
-    if (this.exitPromptOpen) {
+  private openLootPrompt(spot: LootSpot): void {
+    if (this.lootPrompt || !spot.offer) {
       return;
     }
-    this.exitPromptOpen = true;
-    const def = poiDef(this.poiId);
-    const cx = GAME.width / 2;
-    const cy = GAME.height * 0.6;
-    const shade = this.add.rectangle(cx, cy, GAME.width, GAME.height, 0x000000, 0.35).setDepth(30);
-    const panel = this.add.container(cx, cy).setDepth(31);
-    const box = this.add.rectangle(0, 0, 300, 120, 0x10131a, 0.95).setStrokeStyle(2, 0x8a8f98);
-    const title = this.add.text(0, -40, 'RỜI KHỎI ' + def.name.toUpperCase(), {
-      fontFamily: 'monospace',
-      fontSize: '13px',
-      color: '#f4d35e',
-    }).setOrigin(0.5);
-
-    const mkBtn = (y: number, label: string, color: number, fn: () => void) => {
-      const bg = this.add.rectangle(0, y, 240, 28, color).setStrokeStyle(1, 0xf6f1de);
-      const tx = this.add.text(0, y, label, { fontFamily: 'monospace', fontSize: '13px', color: '#f6f1de' }).setOrigin(0.5);
-      bg.setInteractive({ useHandCursor: true });
-      bg.on('pointerdown', (p: Phaser.Input.Pointer) => {
-        p.event?.stopPropagation?.();
-        fn();
-      });
-      return [bg, tx];
-    };
-
-    panel.add([
-      box,
-      title,
-      ...mkBtn(-6, 'VỀ ĐIỂM DỪNG', 0x5d8a4a, () => {
-        this.scene.start('main', { px: def.ret[0], py: def.ret[1] });
-      }),
-      ...mkBtn(30, 'LÊN ĐƯỜNG LÁI XE', 0x4a4f58, () => {
-        this.scene.start('drive');
-      }),
-    ]);
-    shade.setInteractive();
-    this.tweens.add({ targets: panel, scale: { from: 0.85, to: 1 }, duration: 180 });
+    const itemId = spot.offer;
+    this.lootPrompt = showLootPrompt(
+      this,
+      itemId,
+      installCompareLines(itemId, carModules),
+      () => {
+        this.lootPrompt = null;
+        inventory.add(itemId);
+        spot.taken = true;
+        spot.offer = undefined;
+        spot.sprite.setVisible(false);
+        spot.glow.setVisible(false);
+        spot.respawnAt = this.time.now + TUNING.lootRespawnMs;
+        this.floatText(`+${ITEMS[itemId].name}`);
+        this.invPanel.refresh();
+      },
+      () => {
+        this.lootPrompt = null;
+        spot.offer = undefined;
+        spot.declined = true;
+      },
+    );
   }
 
   update(_time: number, _delta: number): void {
@@ -242,6 +242,8 @@ export class PoiScene extends Phaser.Scene {
     for (const spot of this.loot) {
       if (spot.taken && this.time.now >= spot.respawnAt) {
         spot.taken = false;
+        spot.offer = undefined;
+        spot.declined = false;
         spot.sprite.setVisible(true);
         spot.glow.setVisible(true);
       }
@@ -282,30 +284,31 @@ export class PoiScene extends Phaser.Scene {
       }
     }
 
-    // outdoor exit -> choice panel
-    if (this.current === 'outdoor' && !this.exitPromptOpen) {
+    // outdoor exit gate -> auto-return to wherever we came from
+    if (this.current === 'outdoor') {
       const ez = this.exitZone;
-      if (p.x > ez.x - 55 && p.x < ez.x + 55 && p.y > ez.y - 17 && p.y < ez.y + 17) {
-        this.openExitChoice();
+      if (p.x > ez.x - 38 && p.x < ez.x + 38 && p.y > ez.y - 15 && p.y < ez.y + 15) {
+        this.scene.start(worldState.returnTo, { px: this.def.ret[0], py: this.def.ret[1] });
+        return;
       }
     }
 
-    // loot pickup
+    // loot prompt: roll an item, let the player pick or skip
     for (const spot of this.loot) {
-      if (!spot.taken && Phaser.Math.Distance.Between(p.x, p.y, spot.x, spot.y) < 30) {
-        const pool = LOOT_POOLS[spot.pool] ?? LOOT_POOLS.farm;
-        const itemId = pool[Math.floor(Math.random() * pool.length)];
-        inventory.add(itemId);
-        spot.taken = true;
-        spot.sprite.setVisible(false);
-        spot.glow.setVisible(false);
-        spot.respawnAt = this.time.now + TUNING.lootRespawnMs;
-        const t = this.add
-          .text(spot.x, spot.y - 20, `+${ITEMS[itemId].name}`, { fontFamily: 'monospace', fontSize: '12px', color: '#f4d35e' })
-          .setOrigin(0.5)
-          .setDepth(30);
-        this.tweens.add({ targets: t, y: t.y - 26, alpha: 0, duration: 1200, onComplete: () => t.destroy() });
-        this.invPanel.refresh();
+      if (spot.taken || spot.declined) {
+        continue;
+      }
+      const dist = Phaser.Math.Distance.Between(p.x, p.y, spot.x, spot.y);
+      if (dist > 70) {
+        spot.declined = false;
+        continue;
+      }
+      if (dist < 30) {
+        if (!spot.offer) {
+          const pool = LOOT_POOLS[spot.pool] ?? LOOT_POOLS.interior;
+          spot.offer = pool[Math.floor(Math.random() * pool.length)];
+        }
+        this.openLootPrompt(spot);
       }
     }
   }

@@ -6,7 +6,7 @@ import { Player } from '../objects/Player.ts';
 import { WorldMap, LOOT_POOLS, type WorldData } from '../world/WorldMap.ts';
 import { ITEMS } from '../items/Items.ts';
 import { inventory, carModules, worldState } from '../state.ts';
-import { InventoryPanel, GaragePanel } from '../ui/Panels.ts';
+import { InventoryPanel, GaragePanel, showLootPrompt, installCompareLines } from '../ui/Panels.ts';
 import { TopCarModel } from '../systems/TopCarModel.ts';
 import { paintTextures } from '../textures.ts';
 
@@ -35,6 +35,7 @@ export class MainScene extends Phaser.Scene {
   private garageBtn!: Phaser.GameObjects.Container;
   private joyVector = { x: 0, y: 0 };
   private gardenTimer = 0;
+  private lootPrompt: Phaser.GameObjects.Container | null = null;
   private static readonly GARDEN_PERIOD = 40;
 
   constructor() {
@@ -207,6 +208,8 @@ export class MainScene extends Phaser.Scene {
     for (const spot of this.world.loot) {
       if (spot.taken && this.time.now >= spot.respawnAt) {
         spot.taken = false;
+        spot.offer = undefined;
+        spot.declined = false;
         spot.sprite.setVisible(true);
         spot.glow.setVisible(true);
       }
@@ -224,23 +227,18 @@ export class MainScene extends Phaser.Scene {
     this.updateGarden(dt);
   }
 
-  /** 'Chậu rau' modules on the car slowly grow food into the bag. */
+  /** Mounted planters on the car slowly grow food into the bag. */
   private updateGarden(dt: number): void {
-    let levels = 0;
-    for (const cell of this.rig.modules.cells) {
-      if (cell.type === 'garden' && !cell.broken) {
-        levels += cell.level;
-      }
-    }
-    if (levels === 0) {
+    const count = this.rig.modules.planterCount();
+    if (count === 0) {
       this.gardenTimer = 0;
       return;
     }
     this.gardenTimer += dt;
     if (this.gardenTimer >= MainScene.GARDEN_PERIOD) {
       this.gardenTimer = 0;
-      inventory.add('food_can', levels);
-      this.floatText(this.car.sprite.x, this.car.sprite.y - 50, `+${levels} đồ hộp (vườn)`);
+      inventory.add('food_can', count);
+      this.floatText(this.car.sprite.x, this.car.sprite.y - 50, `+${count} đồ hộp (vườn ×${count})`);
       this.invPanel.refresh();
     }
   }
@@ -266,32 +264,62 @@ export class MainScene extends Phaser.Scene {
 
     const p = this.player.position;
 
-    // loot pickup
+    // loot prompt: roll an item, let the player pick or skip
     for (const spot of this.world.loot) {
-      if (spot.taken) {
+      if (spot.taken || spot.declined) {
         continue;
       }
-      if (Phaser.Math.Distance.Between(p.x, p.y, spot.x, spot.y) < 26) {
-        const pool = LOOT_POOLS[spot.pool] ?? LOOT_POOLS.interior;
-        const itemId = pool[Math.floor(Math.random() * pool.length)];
-        inventory.add(itemId);
-        spot.taken = true;
-        spot.sprite.setVisible(false);
-        spot.glow.setVisible(false);
-        spot.respawnAt = this.time.now + TUNING.lootRespawnMs;
-        this.floatText(spot.x, spot.y - 16, `+${ITEMS[itemId].name}`);
-        this.invPanel.refresh();
+      const dist = Phaser.Math.Distance.Between(p.x, p.y, spot.x, spot.y);
+      if (dist > 70) {
+        spot.declined = false;
+        continue;
+      }
+      if (dist < 30) {
+        if (!spot.offer) {
+          const pool = LOOT_POOLS[spot.pool] ?? LOOT_POOLS.interior;
+          spot.offer = pool[Math.floor(Math.random() * pool.length)];
+        }
+        this.openLootPrompt(spot);
       }
     }
 
     // POI gates -> enter that POI's standalone map
     for (const gate of this.world.gates) {
       if (p.x > gate.x && p.x < gate.x + gate.w && p.y > gate.y && p.y < gate.y + gate.h) {
+        worldState.returnTo = 'main';
         this.floatText(gate.x + gate.w / 2, gate.y - 10, `Vào ${gate.label}`);
         this.scene.start(gate.scene);
         return;
       }
     }
+  }
+
+  private openLootPrompt(spot: (typeof this.world.loot)[number]): void {
+    if (this.lootPrompt || !spot.offer) {
+      return;
+    }
+    const itemId = spot.offer;
+    this.lootPrompt = showLootPrompt(
+      this,
+      itemId,
+      installCompareLines(itemId, carModules),
+      () => {
+        this.lootPrompt = null;
+        inventory.add(itemId);
+        spot.taken = true;
+        spot.offer = undefined;
+        spot.sprite.setVisible(false);
+        spot.glow.setVisible(false);
+        spot.respawnAt = this.time.now + TUNING.lootRespawnMs;
+        this.floatText(spot.x, spot.y - 16, `+${ITEMS[itemId].name}`);
+        this.invPanel.refresh();
+      },
+      () => {
+        this.lootPrompt = null;
+        spot.offer = undefined;
+        spot.declined = true;
+      },
+    );
   }
 
   private updateDrive(dt: number): void {
