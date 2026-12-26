@@ -26,7 +26,7 @@ export const MINI_ZONES: MiniZone[] = ['wheelF', 'engine', 'wheelF', 'wheelR', '
 export const MODULE_INFO: Record<ModuleType, { name: string; color: number; desc: string }> = {
   engine: { name: 'Động cơ', color: 0xe07b39, desc: 'Tốc độ tối đa & tăng tốc' },
   wheel: { name: 'Bánh xe', color: 0x4a4f58, desc: 'Khả năng lái, bám đường' },
-  seat: { name: 'Ghế ngồi', color: 0x4a7fb5, desc: 'Nội thất 5 chỗ, +phế liệu' },
+  seat: { name: 'Ghế ngồi', color: 0x4a7fb5, desc: 'Nội thất, +điểm sinh tồn' },
   armor: { name: 'Giáp xe', color: 0x5d8a4a, desc: 'Giảm sát thương va chạm' },
   battery: { name: 'Ắc quy', color: 0x8a5fb0, desc: 'Cấp điện cho module (+10% chỉ số)' },
 };
@@ -43,6 +43,7 @@ export interface CellState {
   type: ModuleType;
   hp: number;
   maxHp: number;
+  /** Parts found in the world raise this tier (1..moduleMaxLevel). */
   level: number;
   broken: boolean;
 }
@@ -51,17 +52,17 @@ export interface CarStats {
   speedMul: number;
   handlingMul: number;
   damageMul: number;
-  scrapMul: number;
+  survivalMul: number;
 }
 
 /**
  * The car IS the module grid: every cell is both bodywork and an
- * upgradeable, damageable module. Specs can grow to 20-30 cells later.
+ * upgradeable module. Parts looted in the world are installed here at
+ * the garage — no scrap currency, items are the progression.
  */
 export class CarModules {
   readonly cells: CellState[] = [];
   readonly spec: CarSpec;
-  scrap: number = TUNING.startScrap;
 
   constructor(spec: CarSpec = SEDAN_SPEC) {
     this.spec = spec;
@@ -84,59 +85,43 @@ export class CarModules {
     return false;
   }
 
-  repairCost(index: number): number {
+  repair(index: number): void {
+    const cell = this.cells[index];
+    if (cell) {
+      cell.broken = false;
+      cell.hp = cell.maxHp;
+    }
+  }
+
+  /**
+   * Install a looted part into a cell. `tier` is the part's quality.
+   * Returns the previous level so the UI can show the upgrade delta.
+   */
+  installPart(index: number, tier: number): number | null {
     const cell = this.cells[index];
     if (!cell) {
-      return Infinity;
+      return null;
     }
-    const missing = cell.maxHp - cell.hp + (cell.broken ? cell.maxHp * 0.5 : 0);
-    return Math.ceil(missing * TUNING.repairCostPerHp);
-  }
-
-  repair(index: number): boolean {
-    const cell = this.cells[index];
-    if (!cell || (cell.hp >= cell.maxHp && !cell.broken)) {
-      return false;
-    }
-    const cost = this.repairCost(index);
-    if (this.scrap < cost) {
-      return false;
-    }
-    this.scrap -= cost;
+    const prev = cell.level;
+    cell.level = Math.max(cell.level, Math.min(tier, TUNING.moduleMaxLevel));
     cell.broken = false;
     cell.hp = cell.maxHp;
-    return true;
-  }
-
-  upgradeCost(index: number): number {
-    const cell = this.cells[index];
-    if (!cell || cell.broken || cell.level >= TUNING.moduleMaxLevel) {
-      return Infinity;
-    }
-    return 20 * cell.level;
-  }
-
-  upgrade(index: number): boolean {
-    const cell = this.cells[index];
-    const cost = this.upgradeCost(index);
-    if (!cell || this.scrap < cost) {
-      return false;
-    }
-    this.scrap -= cost;
-    cell.level += 1;
-    return true;
+    return prev;
   }
 
   /** Aggregate effect of all intact modules on driving performance. */
-  stats(): CarStats {
+  stats(override?: { index: number; level: number }): CarStats {
     let engine = 0;
     let wheel = 0;
     let armor = 0;
     let seats = 0;
     let batteryBroken = false;
 
-    for (const cell of this.cells) {
-      if (cell.broken) {
+    for (let i = 0; i < this.cells.length; i += 1) {
+      const cell = this.cells[i];
+      const level = override && override.index === i ? override.level : cell.level;
+      const broken = override && override.index === i ? false : cell.broken;
+      if (broken) {
         if (cell.type === 'battery') {
           batteryBroken = true;
         }
@@ -144,13 +129,13 @@ export class CarModules {
       }
       switch (cell.type) {
         case 'engine':
-          engine += cell.level;
+          engine += level;
           break;
         case 'wheel':
-          wheel += cell.level;
+          wheel += level;
           break;
         case 'armor':
-          armor += cell.level;
+          armor += level;
           break;
         case 'seat':
           seats += 1;
@@ -163,7 +148,7 @@ export class CarModules {
     let speedMul = 0.7 + 0.12 * engine;
     let handlingMul = 0.65 + 0.09 * wheel;
     let damageMul = 1.1 - 0.07 * armor;
-    const scrapMul = 1 + 0.03 * seats;
+    const survivalMul = 1 + 0.05 * seats;
 
     if (batteryBroken) {
       speedMul *= 0.9;
@@ -175,7 +160,7 @@ export class CarModules {
       speedMul: Math.max(0.3, speedMul),
       handlingMul: Math.max(0.4, handlingMul),
       damageMul: Math.max(0.4, damageMul),
-      scrapMul,
+      survivalMul,
     };
   }
 }

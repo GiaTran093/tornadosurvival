@@ -1,25 +1,39 @@
 import Phaser from 'phaser';
-import { GAME, TUNING } from '../config.ts';
+import { GAME, TUNING, WORLD } from '../config.ts';
 import { CarRig } from '../car/CarRig.ts';
-import { PlayerCar } from '../objects/PlayerCar.ts';
-import { RoadScroller } from '../systems/RoadScroller.ts';
+import { DrivableCar } from '../objects/Car.ts';
+import { Player } from '../objects/Player.ts';
+import { WorldMap, LOOT_POOLS, type WorldData } from '../world/WorldMap.ts';
+import { Inventory, ITEMS } from '../items/Items.ts';
+import { InventoryPanel, GaragePanel } from '../ui/Panels.ts';
 import { TopCarModel } from '../systems/TopCarModel.ts';
 import { paintTextures } from '../textures.ts';
 
 /**
- * Phase 1 — chill cruise: the car drives itself down an endless curved road
- * through post-climate-change ruins. No hazards, no fuel, no hull — just
- * drive, steer, and tune the 6 module cells on the car.
+ * Phase 2 — top-down survival RPG: explore abandoned POIs (farm,
+ * supermarket, gas station, police station) on foot, loot fuel / food /
+ * parts, then install parts into the car's 6 module cells at the garage.
+ * The car can be driven on the roads; fuel drains while throttling.
  */
 export class MainScene extends Phaser.Scene {
-  private road!: RoadScroller;
-  private player!: PlayerCar;
+  private world!: WorldData;
+  private player!: Player;
+  private car!: DrivableCar;
   private rig!: CarRig;
+  private inventory = new Inventory();
+  private invPanel!: InventoryPanel;
+  private garage!: GaragePanel;
   topModel!: TopCarModel;
-  private distanceText!: Phaser.GameObjects.Text;
-  private scrapText!: Phaser.GameObjects.Text;
-  private hint!: Phaser.GameObjects.Text;
-  private scrapFloat = 0;
+
+  private mode: 'foot' | 'drive' = 'foot';
+  private keys!: { [k: string]: Phaser.Input.Keyboard.Key };
+
+  private fuelFill!: Phaser.GameObjects.Rectangle;
+  private fuelText!: Phaser.GameObjects.Text;
+  zoneLabel!: Phaser.GameObjects.Text;
+  private interactBtn!: Phaser.GameObjects.Container;
+  private garageBtn!: Phaser.GameObjects.Container;
+  private joyVector = { x: 0, y: 0 };
 
   constructor() {
     super('main');
@@ -27,77 +41,258 @@ export class MainScene extends Phaser.Scene {
 
   create(): void {
     paintTextures(this);
-    this.road = new RoadScroller(this);
-    this.player = new PlayerCar(this, GAME.width / 2, Math.round(GAME.height * 0.78));
-    this.rig = new CarRig(this, this.player.sprite, () => this.syncHud());
-    this.topModel = new TopCarModel(this, GAME.width - 60, 38);
+    this.world = WorldMap.build(this);
 
-    // HUD bar
-    this.add.rectangle(GAME.width / 2, 28, GAME.width, 56, 0x000000, 0.3).setDepth(19);
-    this.distanceText = this.add
-      .text(12, 6, '0 m', { fontFamily: 'monospace', fontSize: '16px', color: '#f6f1de' })
-      .setDepth(20);
-    this.scrapText = this.add
-      .text(12, 30, '', { fontFamily: 'monospace', fontSize: '12px', color: '#f4d35e' })
-      .setDepth(20);
-    this.add
-      .text(GAME.width / 2 - 20, 32, 'CHILL DRIVE', { fontFamily: 'monospace', fontSize: '11px', color: '#7bd88f' })
-      .setDepth(20);
+    this.player = new Player(this, this.world.playerSpawnX, this.world.playerSpawnY);
+    this.car = new DrivableCar(this, this.world.carSpawnX, this.world.carSpawnY, () => this.rig.modules.stats());
+    this.rig = new CarRig(this, this.car.sprite, (i) => this.onCellTap(i));
+    this.topModel = new TopCarModel(this, GAME.width - 46, 40);
 
-    this.hint = this.add
-      .text(GAME.width / 2, GAME.height - 26, 'Chạm và kéo để lái • Chạm vào ô module để nâng cấp', {
-        fontFamily: 'monospace',
-        fontSize: '12px',
-        color: '#f6f1de',
-      })
-      .setOrigin(0.5, 0.5)
-      .setDepth(20);
+    this.physics.add.collider(this.player.sprite, this.world.colliders);
+    this.physics.add.collider(this.car.sprite, this.world.colliders);
 
-    const steer = (pointer: Phaser.Input.Pointer) => {
-      if (this.rig.panelOpen) {
-        return;
-      }
-      if (!pointer.isDown) {
-        return;
-      }
-      this.player.steerTo(pointer.worldX);
-      this.hint.setVisible(false);
-    };
-    this.input.on('pointerdown', steer);
-    this.input.on('pointermove', steer);
+    this.cameras.main.setBounds(0, 0, WORLD.width, WORLD.height);
+    this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+
+    // HUD
+    this.add.rectangle(GAME.width / 2, 22, GAME.width, 44, 0x000000, 0.3).setDepth(19);
+    this.fuelText = this.add.text(10, 6, 'XĂNG', { fontFamily: 'monospace', fontSize: '11px', color: '#f6f1de' }).setDepth(20);
+    this.add.rectangle(52, 12, 120, 10, 0x000000, 0.6).setDepth(20);
+    this.fuelFill = this.add.rectangle(54, 12, 116, 6, 0xd9b13b).setOrigin(0, 0.5).setDepth(20);
+    this.zoneLabel = this.add
+      .text(GAME.width / 2, 36, '', { fontFamily: 'monospace', fontSize: '11px', color: '#9aa0a6' })
+      .setOrigin(0.5).setDepth(20);
+
+    this.interactBtn = this.makeHudButton(GAME.width / 2 - 70, GAME.height - 34, 140, 'VÀO XE', () => this.toggleVehicle());
+    this.garageBtn = this.makeHudButton(GAME.width / 2 + 10, GAME.height - 34, 100, 'GARA', () => this.garage.show());
+    this.garageBtn.setVisible(false);
+
+    this.invPanel = new InventoryPanel(this, this.inventory, (id) => this.useItem(id));
+    this.garage = new GaragePanel(this, this.rig, this.inventory, () => this.refreshHud());
+
+    // input
+    this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,E,SPACE') as { [k: string]: Phaser.Input.Keyboard.Key };
+    this.input.keyboard!.on('keydown-E', () => this.toggleVehicle());
+    this.input.keyboard!.on('keydown-SPACE', () => this.toggleVehicle());
     this.input.mouse?.disableContextMenu();
 
-    this.physics.world.on('worldstep', () => {
-      this.player.syncVisual(this.time.now);
-      this.rig.syncTo(this.player.sprite);
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (p.rightButtonDown()) {
+        return;
+      }
+      this.joyVector.x = 0;
+      this.joyVector.y = 0;
+      this.hintPointer.setVisible(false);
     });
-    this.syncHud();
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (!p.isDown || p.rightButtonDown()) {
+        return;
+      }
+      const dx = p.worldX - (this.mode === 'foot' ? this.player.position.x : this.car.sprite.x);
+      const dy = p.worldY - (this.mode === 'foot' ? this.player.position.y : this.car.sprite.y);
+      const len = Math.hypot(dx, dy);
+      if (len > 12) {
+        const k = Math.min(1, len / 90);
+        this.joyVector.x = (dx / len) * k;
+        this.joyVector.y = (dy / len) * k;
+      }
+    });
+    const clearJoy = () => {
+      this.joyVector.x = 0;
+      this.joyVector.y = 0;
+    };
+    this.input.on('pointerup', clearJoy);
+    this.input.on('pointerupoutside', clearJoy);
+
+    this.hintPointer = this.add
+      .text(GAME.width / 2, GAME.height - 60, 'WASD / kéo để đi • E để lên/xuống xe • Lục soát thùng để nhặt đồ', {
+        fontFamily: 'monospace',
+        fontSize: '11px',
+        color: '#f6f1de',
+      })
+      .setOrigin(0.5)
+      .setDepth(20);
+
+    this.refreshHud();
   }
 
-  update(time: number, delta: number): void {
+  private hintPointer!: Phaser.GameObjects.Text;
+
+  private makeHudButton(x: number, y: number, w: number, label: string, onTap: () => void): Phaser.GameObjects.Container {
+    const bg = this.add.rectangle(x + w / 2, y + 12, w, 24, 0x2c313c, 0.9).setStrokeStyle(1, 0x8a8f98).setDepth(21);
+    const text = this.add.text(x + 8, y + 4, label, { fontFamily: 'monospace', fontSize: '12px', color: '#f6f1de' }).setDepth(22);
+    bg.setInteractive({ useHandCursor: true });
+    bg.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      p.event?.stopPropagation?.();
+      onTap();
+    });
+    return this.add.container(0, 0, [bg, text]);
+  }
+
+  private onCellTap(_index: number): void {
+    if (this.mode === 'foot' && this.nearCar(110)) {
+      this.garage.show();
+    }
+  }
+
+  private nearCar(dist: number): boolean {
+    const p = this.player.position;
+    return Phaser.Math.Distance.Between(p.x, p.y, this.car.sprite.x, this.car.sprite.y) < dist;
+  }
+
+  private toggleVehicle(): void {
+    if (this.mode === 'foot') {
+      if (this.nearCar(80)) {
+        this.mode = 'drive';
+        this.car.driving = true;
+        this.player.sprite.setVisible(false);
+        this.interactBtn.setVisible(false);
+        this.garageBtn.setVisible(false);
+        this.garage.hide();
+        this.hintPointer.setVisible(false);
+        this.cameras.main.startFollow(this.car.sprite, true, 0.12, 0.12);
+      }
+    } else {
+      if (Math.abs(this.car.speedNow) < 20) {
+        this.mode = 'foot';
+        this.car.park();
+        this.player.sprite.setPosition(this.car.sprite.x + 40, this.car.sprite.y);
+        this.player.sprite.setVisible(true);
+        this.interactBtn.setVisible(true);
+        this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+      }
+    }
+  }
+
+  private useItem(itemId: string): void {
+    const def = ITEMS[itemId];
+    if (!def) {
+      return;
+    }
+    if (def.kind === 'fuel') {
+      const amount = itemId === 'fuel_can' ? TUNING.fuelPerCan : TUNING.fuelPerBottle;
+      this.car.addFuel(amount);
+      this.inventory.remove(itemId, 1);
+      this.floatText(this.car.sprite.x, this.car.sprite.y - 40, `+${amount} xăng`);
+    } else if (def.kind === 'food') {
+      this.inventory.remove(itemId, 1);
+      this.floatText(this.player.position.x, this.player.position.y - 20, 'Đã ăn');
+    } else {
+      this.floatText(this.player.position.x, this.player.position.y - 20, def.name);
+    }
+    this.invPanel.refresh();
+    this.refreshHud();
+  }
+
+  private floatText(x: number, y: number, msg: string): void {
+    const t = this.add.text(x, y, msg, { fontFamily: 'monospace', fontSize: '12px', color: '#f4d35e' }).setOrigin(0.5).setDepth(30);
+    this.tweens.add({ targets: t, y: y - 30, alpha: 0, duration: 1200, onComplete: () => t.destroy() });
+  }
+
+  update(_time: number, delta: number): void {
     const dt = delta / 1000;
-    const stats = this.rig.modules.stats();
-    const speed = TUNING.scrollSpeed * stats.speedMul;
 
-    this.road.update(delta, speed);
-    const bounds = this.road.boundsAtCar(this.player.sprite.y);
-    this.player.setSteerBounds(bounds.left, bounds.right);
-    this.player.setHandlingMul(stats.handlingMul);
-    this.player.update(time, delta);
-
-    // scrap income scales with distance
-    this.scrapFloat += speed * dt * TUNING.scrapPerMeter * stats.scrapMul;
-    const whole = Math.floor(this.scrapFloat);
-    if (whole > 0) {
-      this.scrapFloat -= whole;
-      this.rig.modules.scrap += whole;
-      this.syncHud();
+    // loot respawn
+    for (const spot of this.world.loot) {
+      if (spot.taken && this.time.now >= spot.respawnAt) {
+        spot.taken = false;
+        spot.sprite.setVisible(true);
+      }
     }
 
-    this.distanceText.setText(`${Math.floor(this.road.distance / 16)} m`);
+    if (this.mode === 'foot') {
+      this.updateFoot(dt);
+    } else {
+      this.updateDrive(dt);
+    }
+
+    this.rig.syncTo(this.car.sprite);
+    this.updateInteractButtons();
+    this.updateFuelBar();
   }
 
-  private syncHud(): void {
-    this.scrapText.setText(`Phế liệu: ${this.rig.modules.scrap}`);
+  private updateFoot(_dt: number): void {
+    let mx = 0;
+    let my = 0;
+    const k = this.keys;
+    if (k.A.isDown || k.LEFT.isDown) mx -= 1;
+    if (k.D.isDown || k.RIGHT.isDown) mx += 1;
+    if (k.W.isDown || k.UP.isDown) my -= 1;
+    if (k.S.isDown || k.DOWN.isDown) my += 1;
+    if (mx !== 0 || my !== 0) {
+      const len = Math.hypot(mx, my);
+      mx /= len;
+      my /= len;
+    } else {
+      mx = this.joyVector.x;
+      my = this.joyVector.y;
+    }
+    this.player.setMove(mx, my);
+    this.player.update();
+
+    const p = this.player.position;
+
+    // doors
+    for (const door of this.world.doors) {
+      if (p.x > door.x && p.x < door.x + door.w && p.y > door.y && p.y < door.y + door.h) {
+        this.player.sprite.setPosition(door.targetX, door.targetY);
+        this.floatText(door.targetX, door.targetY - 20, door.label);
+        break;
+      }
+    }
+
+    // loot pickup
+    for (const spot of this.world.loot) {
+      if (spot.taken) {
+        continue;
+      }
+      if (Phaser.Math.Distance.Between(p.x, p.y, spot.x, spot.y) < 26) {
+        const pool = LOOT_POOLS[spot.pool] ?? LOOT_POOLS.interior;
+        const itemId = pool[Math.floor(Math.random() * pool.length)];
+        this.inventory.add(itemId);
+        spot.taken = true;
+        spot.sprite.setVisible(false);
+        spot.respawnAt = this.time.now + TUNING.lootRespawnMs;
+        this.floatText(spot.x, spot.y - 16, `+${ITEMS[itemId].name}`);
+        this.invPanel.refresh();
+      }
+    }
+  }
+
+  private updateDrive(dt: number): void {
+    const k = this.keys;
+    let throttle = 0;
+    let steer = 0;
+    if (k.W.isDown || k.UP.isDown) throttle += 1;
+    if (k.S.isDown || k.DOWN.isDown) throttle -= 1;
+    if (k.A.isDown || k.LEFT.isDown) steer -= 1;
+    if (k.D.isDown || k.RIGHT.isDown) steer += 1;
+    if (this.joyVector.x !== 0 || this.joyVector.y !== 0) {
+      throttle = 1;
+      steer = Phaser.Math.Clamp(this.joyVector.x * 2.2, -1, 1);
+    }
+    this.car.drive(throttle, steer, dt);
+  }
+
+  private updateInteractButtons(): void {
+    const near = this.mode === 'foot' && this.nearCar(80);
+    this.interactBtn.setVisible(this.mode === 'foot' && this.nearCar(80));
+    (this.interactBtn.list[1] as Phaser.GameObjects.Text).setText(near ? 'VÀO XE' : '');
+    this.garageBtn.setVisible(near);
+    if (this.mode === 'drive') {
+      (this.interactBtn.list[1] as Phaser.GameObjects.Text).setText('');
+    }
+  }
+
+  private updateFuelBar(): void {
+    const frac = this.car.fuel / this.car.maxFuel;
+    this.fuelFill.width = Math.max(0, 116 * frac);
+    this.fuelFill.fillColor = frac > 0.4 ? 0xd9b13b : 0xe63946;
+    this.fuelText.setText(`XĂNG ${Math.ceil(this.car.fuel)}`);
+  }
+
+  private refreshHud(): void {
+    this.invPanel.refresh();
+    this.rig.refreshCells();
   }
 }

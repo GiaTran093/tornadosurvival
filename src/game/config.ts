@@ -6,18 +6,26 @@ export const GAME = {
   height: 640,
 } as const;
 
-export const ROAD = {
-  halfWidth: 112,
-  shoulder: 26,
+export const WORLD = {
+  width: 1600,
+  height: 1300,
+  /** Y below this line is the sealed "interior rooms" strip. */
+  interiorWallY: 1100,
 } as const;
 
 export const TUNING = {
-  scrollSpeed: 120,
-  scrapPerMeter: 0.05,
+  playerSpeed: 150,
+  carMaxSpeed: 240,
+  carReverseSpeed: 90,
+  carAccel: 220,
+  carTurnRate: 2.6,
+  fuelMax: 100,
+  fuelDrainPerSec: 1.6,
+  fuelPerCan: 40,
+  fuelPerBottle: 15,
+  lootRespawnMs: 45000,
   cellMaxHp: 100,
   moduleMaxLevel: 3,
-  repairCostPerHp: 0.15,
-  startScrap: 40,
 } as const;
 
 export const gameConfig: Phaser.Types.Core.GameConfig = {
@@ -25,7 +33,7 @@ export const gameConfig: Phaser.Types.Core.GameConfig = {
   parent: 'game',
   width: GAME.width,
   height: GAME.height,
-  backgroundColor: '#14331f',
+  backgroundColor: '#1a2415',
   pixelArt: true,
   antialias: false,
   roundPixels: true,

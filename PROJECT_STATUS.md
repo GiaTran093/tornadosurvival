@@ -1,17 +1,23 @@
 # Tornado Survival — trạng thái dự án
 
-Game lái xe sinh tồn 2D (top-down chạy sâu) dựng bằng Vite, TypeScript và Phaser 3.90.
+Game sinh tồn 2D (top-down) dựng bằng Vite, TypeScript và Phaser 3.90.
 Khung hình logic 360×640, co giãn `Phaser.Scale.FIT`, đồ họa pixel (`pixelArt: true`, `antialias: false`), vật lý Arcade, object pool cho vật cản/đồ nhặt.
 
-## Phase 1 — chill drive, xe sedan 3×2 = 6 module
+> **Quy tắc bắt buộc đọc `AGENTS.md` trước khi sửa code** — đặc biệt: KHÔNG tái tạo tài nguyên "phế liệu" (scrap), phase 2 dùng vật phẩm nhặt được để lắp module.
 
-- **Chill hoàn toàn**: không vật cản, không nhiên liệu, không máu — chỉ lái xe trên đường.
-- Xe **tự động chạy** chậm (`scrollSpeed` 120), người chơi chỉ lái **trái/phải**.
-- Đường **hình chữ S** (`RoadScroller.centerAtDepth`), lề đường có nhà đổ nát, cột điện, cây khô, xác xe, thỉnh thoảng **ngã tư**. Bối cảnh: trái đất sau biến đổi khí hậu — khô cằn, hoang tàn.
-- Xe **sedan nhỏ 5 chỗ** top-down cutaway (`carTop` 22×38, scale 2.6) với **lưới 3×2 = 6 ô module** (`SEDAN_SPEC` trong `src/game/car/Modules.ts`): 4 bánh ở 4 góc, động cơ trước, ghế giữa sau. Mỗi ô có HP, cấp 1–3, có thể hỏng/sửa/nâng cấp (damage system sẵn sàng cho phase sau).
-- **Top bar**: model xe side-view mini (`carMini`, scale 1.8) — `TopCarModel.applyDamage(cellIndex)` xóa pixel đúng vùng của từng ô (bánh trước/sau, động cơ, cabin) để thấy chính xác chỗ hư hỏng.
-- Tài nguyên duy nhất: **Phế liệu** (kiếm theo quãng đường). Click ô module → panel **NÂNG CẤP** (SỬA chỉ hiện khi có damage).
-- Stats module ảnh hưởng lái: engine→tốc độ, wheel→xử lý lái, seat→thưởng phế liệu, battery→hệ số chung (dự phòng).
+## Phase 2 — RPG top-down khám phá (hiện tại)
+
+- **Map thế giới mở** 1600×1300 (`WorldMap.ts`): các "điểm dừng chân" quanh thành phố hoang tàn — **siêu thị, trạm xăng, đồn cảnh sát** (có thể vào nhà), **trang trại** (ruộng cây), **nhà player**. Nối nhau bằng đường nhựa; nhà hoang rải rác.
+- **Đi bộ là chính** (WASD/phím mũi tên hoặc kéo con trỏ). Xe sedan chỉ lái được trên đường (E hoặc nút VÀO XE khi đứng gần; phanh = nhả ga; **xăng cạn thì không đi được**).
+- **Lục soát**: thùng `crate` rải khắp các địa điểm → nhặt **xăng, thực phẩm, linh kiện** (engine/wheel/armor/battery/seat các cấp). Thùng respawn sau 45s. Trong nhà có đồ hiếm hơn.
+- **Gara**: đứng gần xe → nút GARA (hoặc click ô module) → bảng 6 ô module; chọn ô → danh sách linh kiện phù hợp trong túi **kèm so sánh chỉ số cũ/mới** (tốc độ/lái/giáp) → LẮP để thay/nâng cấp (tự sửa nếu ô đang hỏng).
+- **Nhiên liệu**: xe tốn xăng khi ga; nhặt can/chai xăng, bấm DÙNG trong túi đồ để đổ vào xe.
+- HUD: thanh xăng, model xe mini top bar (`TopCarModel`, sẵn sàng hiển thị damage), túi đồ.
+- Chưa có thắng/thua, chưa có combat — theo yêu cầu user.
+
+## Phase 1 (đã thay thế)
+
+- Chill drive trên đường cong vô tận, xe tự chạy, lái trái/phải, lưới 6 ô module. Đã bị Phase 2 ghi đè (RoadScroller/PlayerCar đã xóa).
 
 ## Chạy local
 
@@ -31,23 +37,30 @@ src/
   main.ts                  # tạo Phaser.Game (+ window.__game debug handle)
   style.css
   game/
-    config.ts              # GAME 360×640, ROAD, TUNING
-    textures.ts            # vẽ texture pixel: carTop, carMini, rock, wreck, scenery, canister
-    pool/ObjectPool.ts
-    objects/PlayerCar.ts   # xe, lái trái/phải, stun, rung, nghiêng, phát hiện hạ cánh
+    config.ts              # GAME 360×640, WORLD 1600×1300, TUNING
+    textures.ts            # texture pixel: carTop, carMini, player, crate, bldgShop/Police/Gas/Barn, building, scenery
     car/
-      Modules.ts           # CarSpec + lưới module động (SEDAN_SPEC 3×2), hp/level, stats, sửa/nâng cấp, scrap
-      CarRig.ts            # sprite cutaway + lưới ô + panel service
+      Modules.ts           # CarSpec + lưới module động (SEDAN_SPEC 3×2), hp/level, installPart, stats (có override preview)
+      CarRig.ts            # sprite xe + lưới ô module + báo chọn ô
+    objects/
+      Player.ts            # nhân vật đi bộ
+      Car.ts               # xe lái top-down (ga/phanh/lái, tiêu hao xăng)
+    world/
+      WorldMap.ts          # ground texture, đường, POI, collider, cửa teleport vào nhà, điểm loot
+    items/
+      Items.ts             # định nghĩa item + Inventory (bag)
+    ui/
+      Panels.ts            # InventoryPanel (túi đồ) + GaragePanel (lắp/so sánh module)
     systems/
-      RoadScroller.ts      # đường cong + scenery + ngã tư
       TopCarModel.ts       # model xe mini top bar, xóa pixel theo từng ô
-    scenes/MainScene.ts    # input lái, HUD, scrap trickle
+    scenes/MainScene.ts    # mode foot/drive, input, HUD, loot/door/interact
 ```
 
 ## Ghi chú cho công cụ AI khác
 
 - Giữ import nội bộ có đuôi `.ts` (`allowImportingTsExtensions` + `noEmit`).
 - `verbatimModuleSyntax` và `erasableSyntaxOnly` đang bật: **không dùng `enum`, không dùng parameter property** (`constructor(private x)`) — khai báo field rồi gán trong thân constructor.
-- `TUNING` dùng `as const` → field số trong class phải khai báo kiểu `number` tường minh (vd `scrap: number = TUNING.startScrap`).
+- `TUNING`/`WORLD` dùng `as const` → field số trong class phải khai báo kiểu `number` tường minh.
 - Texture vẽ bằng `generateTexture` là `CanvasTexture`: sửa pixel qua `texture.context` + `globalCompositeOperation='destination-out'` rồi gọi `texture.refresh()`.
 - `window.__game` expose Phaser.Game để debug/automation.
+- Nội thất (phòng trong nhà) đặt ở dải y>1100 của cùng map, ngăn cách bởi tường vô hình; cửa = teleport, không phải scene riêng.
