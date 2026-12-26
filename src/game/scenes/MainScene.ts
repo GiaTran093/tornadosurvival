@@ -34,6 +34,8 @@ export class MainScene extends Phaser.Scene {
   private interactBtn!: Phaser.GameObjects.Container;
   private garageBtn!: Phaser.GameObjects.Container;
   private joyVector = { x: 0, y: 0 };
+  private gardenTimer = 0;
+  private static readonly GARDEN_PERIOD = 40;
 
   constructor() {
     super('main');
@@ -209,6 +211,28 @@ export class MainScene extends Phaser.Scene {
     this.rig.syncTo(this.car.sprite);
     this.updateInteractButtons();
     this.updateFuelBar();
+    this.updateGarden(dt);
+  }
+
+  /** 'Chậu rau' modules on the car slowly grow food into the bag. */
+  private updateGarden(dt: number): void {
+    let levels = 0;
+    for (const cell of this.rig.modules.cells) {
+      if (cell.type === 'garden' && !cell.broken) {
+        levels += cell.level;
+      }
+    }
+    if (levels === 0) {
+      this.gardenTimer = 0;
+      return;
+    }
+    this.gardenTimer += dt;
+    if (this.gardenTimer >= MainScene.GARDEN_PERIOD) {
+      this.gardenTimer = 0;
+      this.inventory.add('food_can', levels);
+      this.floatText(this.car.sprite.x, this.car.sprite.y - 50, `+${levels} đồ hộp (vườn)`);
+      this.invPanel.refresh();
+    }
   }
 
   private updateFoot(_dt: number): void {

@@ -1,6 +1,6 @@
 import { TUNING } from '../config.ts';
 
-export type ModuleType = 'engine' | 'wheel' | 'seat' | 'armor' | 'battery';
+export type ModuleType = 'engine' | 'wheel' | 'seat' | 'armor' | 'battery' | 'garden';
 
 export interface CarSpec {
   name: string;
@@ -18,7 +18,7 @@ export const SEDAN_SPEC: CarSpec = {
   name: 'Sedan nhỏ',
   cols: 3,
   rows: 2,
-  layout: ['wheel', 'engine', 'wheel', 'wheel', 'seat', 'wheel'],
+  layout: ['wheel', 'engine', 'wheel', 'wheel', 'garden', 'wheel'],
 };
 
 export const MINI_ZONES: MiniZone[] = ['wheelF', 'engine', 'wheelF', 'wheelR', 'cabin', 'wheelR'];
@@ -29,6 +29,7 @@ export const MODULE_INFO: Record<ModuleType, { name: string; color: number; desc
   seat: { name: 'Ghế ngồi', color: 0x4a7fb5, desc: 'Nội thất, +điểm sinh tồn' },
   armor: { name: 'Giáp xe', color: 0x5d8a4a, desc: 'Giảm sát thương va chạm' },
   battery: { name: 'Ắc quy', color: 0x8a5fb0, desc: 'Cấp điện cho module (+10% chỉ số)' },
+  garden: { name: 'Chậu rau', color: 0x4a9e4a, desc: 'Trồng thực phẩm trên xe' },
 };
 
 export const CELL_COLORS: Record<ModuleType, number> = {
@@ -37,6 +38,7 @@ export const CELL_COLORS: Record<ModuleType, number> = {
   seat: MODULE_INFO.seat.color,
   armor: MODULE_INFO.armor.color,
   battery: MODULE_INFO.battery.color,
+  garden: MODULE_INFO.garden.color,
 };
 
 export interface CellState {
@@ -141,6 +143,7 @@ export class CarModules {
           seats += 1;
           break;
         case 'battery':
+        case 'garden':
           break;
       }
     }

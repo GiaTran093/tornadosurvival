@@ -12,10 +12,15 @@ Khung hình logic 360×640, co giãn `Phaser.Scale.FIT`, đồ họa pixel (`pix
 
 ## Phase 2 — RPG top-down khám phá
 
-- **Map thế giới mở** 1600×1300 (`WorldMap.ts`): các "điểm dừng chân" quanh thành phố hoang tàn — **siêu thị, trạm xăng, đồn cảnh sát** (có thể vào nhà), **trang trại** (ruộng cây), **nhà player**. Nối nhau bằng đường nhựa; nhà hoang rải rác.
+- **Map thế giới mở** 1600×1800 (`WorldMap.ts`), reskin **hoang tàn khô cằn** theo vibe Phase 1: đất bụi, cây khô, tàn tích rải rác. Gồm 3 band:
+  - **Overworld (y<1100)**: đường nhựa nối các POI — siêu thị, trạm xăng, đồn cảnh sát (sân có cổng), trang trại (ruộng khô + nhà kho vào được), nhà player. Đi bộ vào **cổng POI** → teleport sang submap riêng.
+  - **Submaps (y1150–1490)**: mỗi POI 1 map riêng — **trạm xăng** (bãi bê tông + văn phòng vào được), **siêu thị** (cửa hàng vào được), **đồn cảnh sát**. Mỗi submap có cửa "Ra đường" quay về overworld.
+  - **Nội thất (y1580–1740)**: phòng nhỏ trong nhà (văn phòng xăng, cửa hàng, đồn công an, nhà kho) — đồ hiếm hơn, cửa ra về submap.
+  - Lưu ý: mọi door teleport đã kiểm tra target không rơi vào door khác (chống loop).
 - **Đi bộ là chính** (WASD/phím mũi tên hoặc kéo con trỏ). Xe sedan chỉ lái được trên đường (E hoặc nút VÀO XE khi đứng gần; phanh = nhả ga; **xăng cạn thì không đi được**).
 - **Lục soát**: thùng `crate` rải khắp các địa điểm → nhặt **xăng, thực phẩm, linh kiện** (engine/wheel/armor/battery/seat các cấp). Thùng respawn sau 45s. Trong nhà có đồ hiếm hơn.
 - **Gara**: đứng gần xe → nút GARA (hoặc click ô module) → bảng 6 ô module; chọn ô → danh sách linh kiện phù hợp trong túi **kèm so sánh chỉ số cũ/mới** (tốc độ/lái/giáp) → LẮP để thay/nâng cấp (tự sửa nếu ô đang hỏng).
+- **Lưới module giờ có loại `garden` (Chậu rau)**: ô giữa sau của sedan. Item `planter`/`planter_big` lắp vào → cứ 40s mỗi cấp vườn sinh 1 `food_can` vào túi. Item mới khác: `jerky` (thịt khô).
 - **Nhiên liệu**: xe tốn xăng khi ga; nhặt can/chai xăng, bấm DÙNG trong túi đồ để đổ vào xe.
 - HUD: thanh xăng, model xe mini top bar (`TopCarModel`, sẵn sàng hiển thị damage), túi đồ.
 - Chưa có thắng/thua, chưa có combat — theo yêu cầu user.

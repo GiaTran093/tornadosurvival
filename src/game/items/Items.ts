@@ -121,6 +121,31 @@ export const ITEMS: Record<string, ItemDef> = {
     desc: 'Nội thất nâng cấp',
     color: 0x4a7fb5,
   },
+  planter: {
+    id: 'planter',
+    name: 'Chậu rau',
+    kind: 'part',
+    moduleType: 'garden',
+    tier: 1,
+    desc: 'Lắp lên xe để trồng thực phẩm',
+    color: 0x4a9e4a,
+  },
+  planter_big: {
+    id: 'planter_big',
+    name: 'Chậu rau lớn',
+    kind: 'part',
+    moduleType: 'garden',
+    tier: 2,
+    desc: 'Vườn trên xe năng suất cao',
+    color: 0x2f7d32,
+  },
+  jerky: {
+    id: 'jerky',
+    name: 'Thịt khô',
+    kind: 'food',
+    desc: 'Thực phẩm dự trữ',
+    color: 0xc46a4a,
+  },
 };
 
 export interface InventoryEntry {
