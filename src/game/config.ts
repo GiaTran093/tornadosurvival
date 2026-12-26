@@ -7,18 +7,30 @@ export const GAME = {
 } as const;
 
 export const ROAD = {
-  left: 48,
-  right: 312,
-  width: 264,
+  halfWidth: 112,
+  shoulder: 26,
 } as const;
 
 export const TUNING = {
-  scrollSpeed: 240,
+  scrollSpeed: 150,
   obstaclePoolSize: 12,
-  laneMarkCount: 8,
-  laneMarkSpacing: 112,
-  shoulderPostCount: 6,
-  shoulderPostSpacing: 140,
+  obstacleSpawnMin: 900,
+  obstacleSpawnMax: 1600,
+  pickupPoolSize: 6,
+  pickupSpawnMin: 3500,
+  pickupSpawnMax: 6500,
+  fuelCanAmount: 30,
+  fuelDrainPerSec: 1.1,
+  emptyFuelSpeedMul: 0.3,
+  offroadSpeedMul: 0.65,
+  offroadFuelMul: 1.6,
+  scrapPerMeter: 0.02,
+  crashScrap: 3,
+  cellMaxHp: 100,
+  moduleMaxLevel: 3,
+  repairCostPerHp: 0.15,
+  startScrap: 40,
+  startFuel: 100,
 } as const;
 
 export const gameConfig: Phaser.Types.Core.GameConfig = {

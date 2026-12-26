@@ -1,7 +1,17 @@
 # Tornado Survival — trạng thái dự án
 
-Bản chơi thử 2D (endless driver) dựng bằng Vite, TypeScript và Phaser 3.90.
-Khung hình logic 360×640, co giãn `Phaser.Scale.FIT`, đồ họa pixel (`pixelArt: true`, `antialias: false`), vật lý Arcade, object pool cho vật cản.
+Game lái xe sinh tồn 2D (top-down chạy sâu) dựng bằng Vite, TypeScript và Phaser 3.90.
+Khung hình logic 360×640, co giãn `Phaser.Scale.FIT`, đồ họa pixel (`pixelArt: true`, `antialias: false`), vật lý Arcade, object pool cho vật cản/đồ nhặt.
+
+## Phase 1 — xe module 6×3, đường cong, bối cảnh tận thế
+
+- Xe **tự động chạy tới** (thế giới cuộn), người chơi chỉ lái **trái/phải** bằng chạm/kéo.
+- Đường **hình chữ S** (`RoadScroller.centerAtDepth`), vật cản và đồ nhặt bám theo độ cong; lề đường có nhà đổ nát, cột điện, cây khô, xác xe, thỉnh thoảng có **ngã tư**. Bối cảnh: trái đất sau biến đổi khí hậu — khô cằn, hoang tàn.
+- Xe nhìn **top-down kiểu cutaway**: mui/xe để hở, lộ khoang trong. Trên thân xe là **lưới 6×3 = 18 ô module** (`src/game/car/Modules.ts`): động cơ, bánh xe, ghế, giáp, bình xăng, ắc quy. Mỗi ô có HP, cấp 1–3, có thể **hỏng** (mất chức năng), **sửa** và **nâng cấp** bằng phế liệu.
+- Va chạm chướng ngại vật → các ô gần điểm va chạm mất HP; hỏng quá → ô "HỎNG" (ô đỏ, chữ X). Module hỏng làm giảm chỉ số tương ứng (động cơ→tốc độ, bánh→lái, giáp→giảm sát thương, xăng→dung tích, ắc quy→hệ số chung, ghế→thu phế liệu).
+- **Top bar**: model xe side-view thu nhỏ (`carMini`) — pixel bị xóa thật tại vùng module bị hỏng (`TopCarModel.applyDamage`).
+- Tài nguyên: **Nhiên liệu** (cạn → tốc độ giảm 70%, nhặt can đỏ để đổ xăng) và **Phế liệu** (kiếm theo quãng đường + mỗi lần đâm được +3).
+- Click vào ô module → panel sửa/nâng cấp ở cuối màn hình.
 
 ## Chạy local
 
@@ -10,61 +20,36 @@ npm install
 npm run dev
 ```
 
-Dev server: http://localhost:5173 (Vite mở `host: true`, cổng 5173).
-Kiểm tra kiểu: `npx tsc --noEmit`. Build: `npm run build`.
-
-Điều khiển: chạm/giữ và kéo ngang (chuột trên máy tính) để lái. Xe bám theo ngón tay, có rung nhẹ khi chạy. Đâm vật cản thì bị đẩy lùi/nảy và màn hình rung.
+Dev server: http://localhost:5173. Kiểm tra kiểu: `npx tsc --noEmit`. Build: `npm run build`.
 
 ## Cấu trúc thư mục
 
 ```
-index.html                 # trang game, viewport khóa zoom (hợp điện thoại)
+index.html                 # trang game, viewport khóa zoom
 vite.config.ts             # host + port 5173
-PROJECT_STATUS.md
 src/
-  main.ts                  # tạo Phaser.Game
-  style.css                # full viewport, touch-action: none, canvas pixelated
+  main.ts                  # tạo Phaser.Game (+ window.__game debug handle)
+  style.css
   game/
-    config.ts              # GAME 360×640, ROAD, TUNING, gameConfig
-    textures.ts            # vẽ texture pixel: car, rock, wreck
-    pool/ObjectPool.ts     # pool cố định, không new object lúc chơi
-    objects/PlayerCar.ts   # xe, lái mượt, stun, rung, nghiêng
-    systems/RoadScroller.ts    # nền đường + vạch/cọc tái sử dụng
-    systems/ObstacleManager.ts # sinh đá / xe hỏng từ pool, tắt body khi nghỉ
-    scenes/MainScene.ts    # input, va chạm, rung camera, quãng đường
+    config.ts              # GAME 360×640, ROAD, TUNING
+    textures.ts            # vẽ texture pixel: carTop, carMini, rock, wreck, scenery, canister
+    pool/ObjectPool.ts
+    objects/PlayerCar.ts   # xe, lái trái/phải, stun, rung, nghiêng, phát hiện hạ cánh
+    car/
+      Modules.ts           # 18 ô module: layout, hp/level, stats, sửa/nâng cấp, scrap/fuel
+      CarRig.ts            # sprite cutaway + lưới ô + panel service
+    systems/
+      RoadScroller.ts      # đường cong + scenery + ngã tư
+      ObstacleManager.ts   # đá/xe hỏng theo đường cong
+      Pickups.ts           # can nhiên liệu
+      TopCarModel.ts       # model xe mini top bar, xóa pixel theo vùng module
+    scenes/MainScene.ts    # input, va chạm→damage module, HUD, fuel/scrap
 ```
-
-Ảnh/icon mẫu của Vite (`src/assets`, `public/favicon.svg`) không được game dùng.
-
-## Đã xong
-
-- Dự án Vite + TypeScript, dependency `phaser` ^3.90.0.
-- Màn hình dọc 360×640, `Scale.FIT` + `CENTER_BOTH`, nền ngoài canvas xanh đậm.
-- `pixelArt`, `antialias: false`, `roundPixels`, filter NEAREST trên texture tự vẽ.
-- Arcade Physics, trọng lực 0. Xe và vật cản có khối lượng, bounce, drag.
-- Object pool 12 vật cản. Body `enable = false` khi nằm trong pool (không mô phỏng, đỡ tốn CPU/nóng máy). Vạch đường và cọc lề được cuốn vòng, không tạo/xóa mỗi frame.
-- Đường chạy vô tận trôi từ trên xuống. Xe neo gần đáy màn hình, rung theo sine, nghiêng khi lái.
-- Lái bằng pointer (touch và chuột), lerp vận tốc để bám ngón tay.
-- Đá và xe hỏng ngẫu nhiên, trôi cùng tốc độ đường, nảy khi chạm xe. Va chạm: xung lực ngang + đẩy lùi, tint ngắn, camera shake ~140ms. Tường tĩnh hai mép đường.
-- HUD quãng đường (mét ước lượng) và dòng “Chạm và kéo để lái”.
-
-## Việc tiếp theo
-
-- Sprite/tile thật thay hình chữ nhật (xe, đá, xe hỏng, mặt đường).
-- Luật thua: mạng, nổ, màn game over, nút chơi lại. Hiện va chạm chỉ hất xe, không kết thúc lượt.
-- Tăng tốc theo quãng đường, nhiều loại vật cản, khoảng cách spawn khó dần.
-- Điểm, đồng xu, hoặc làn an toàn.
-- Hiệu ứng hạt (bụi, nổ) cũng qua object pool.
-- Âm thanh máy, va chạm, nhạc nền — bật sau tương tác người chơi (autoplay mobile).
-- Cơ chế tornado đúng tên game (gió hút, né bão) — chưa có trong bản này.
-- Tối ưu Android: thử `Capacitor` hoặc PWA, đo FPS trên máy thật, cân nhắc khóa 60fps và giảm shake nếu bị mỏi.
-- `npm run build` rồi kiểm tra bản production.
 
 ## Ghi chú cho công cụ AI khác
 
 - Giữ import nội bộ có đuôi `.ts` (`allowImportingTsExtensions` + `noEmit`).
-- `verbatimModuleSyntax` và `erasableSyntaxOnly` đang bật: không dùng `enum`, không dùng parameter property (`constructor(private x)`).
-- Phaser types là `export = Phaser`. Import đang dùng `import Phaser from 'phaser'` và `tsc` sạch với TypeScript ~7.1.
-- Tốc độ đường và pool nằm ở `src/game/config.ts` (`TUNING`). Đừng hard-code thêm ở scene nếu có thể.
-- Va chạm xử lý trong `MainScene.onCrash` (cooldown 300ms để khỏi cộng xung lực mỗi frame). Đừng tắt collider Arcade nếu muốn giữ lực đẩy vật lý.
-- Xe không được ghi đè vận tốc khi đang stun (`PlayerCar.stun`) — khoảng stun là lúc knockback diễn ra.
+- `verbatimModuleSyntax` và `erasableSyntaxOnly` đang bật: **không dùng `enum`, không dùng parameter property** (`constructor(private x)`) — khai báo field rồi gán trong thân constructor.
+- `TUNING` dùng `as const` → field số trong class phải khai báo kiểu `number` tường minh (vd `scrap: number = TUNING.startScrap`).
+- Texture vẽ bằng `generateTexture` là `CanvasTexture`: sửa pixel qua `texture.context` + `globalCompositeOperation='destination-out'` rồi gọi `texture.refresh()`.
+- `window.__game` expose Phaser.Game để debug/automation.

@@ -1,24 +1,28 @@
 import Phaser from 'phaser';
-import { ROAD } from '../config.ts';
 
-const SCALE = 3;
+const SCALE = 2.8;
 
 export class PlayerCar {
   readonly sprite: Phaser.Physics.Arcade.Sprite;
   private readonly shadow: Phaser.GameObjects.Rectangle;
   private readonly anchorY: number;
   private targetX: number;
+  private minX = 40;
+  private maxX = 320;
+  private handlingMul = 1;
   private stunUntil = 0;
   private bob = 0;
+  private wasAirborne = false;
+  private landingPending = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     this.anchorY = y;
     this.targetX = x;
 
-    this.shadow = scene.add.rectangle(x, y + 34, 30, 6, 0x000000, 0.4);
+    this.shadow = scene.add.rectangle(x, y + 62, 56, 7, 0x000000, 0.4);
     this.shadow.setDepth(8);
 
-    this.sprite = scene.physics.add.sprite(x, y, 'car');
+    this.sprite = scene.physics.add.sprite(x, y, 'carTop');
     this.sprite.setScale(SCALE);
     this.sprite.setDepth(10);
 
@@ -27,13 +31,22 @@ export class PlayerCar {
     body.setBounce(0.35);
     body.setDrag(40, 20);
     body.setMaxVelocity(340, 460);
-    body.setSize(12, 20);
-    body.setOffset(2, 2);
+    body.setSize(20, 38);
+    body.setOffset(3, 3);
     body.setMass(2.6);
   }
 
   steerTo(x: number): void {
-    this.targetX = Phaser.Math.Clamp(x, ROAD.left + 30, ROAD.right - 30);
+    this.targetX = Phaser.Math.Clamp(x, this.minX, this.maxX);
+  }
+
+  setSteerBounds(minX: number, maxX: number): void {
+    this.minX = minX;
+    this.maxX = maxX;
+  }
+
+  setHandlingMul(mul: number): void {
+    this.handlingMul = mul;
   }
 
   stun(now: number, ms: number): void {
@@ -48,7 +61,7 @@ export class PlayerCar {
 
     const dt = delta / 1000;
     const dx = this.targetX - this.sprite.x;
-    const desiredVx = Phaser.Math.Clamp(dx * 9, -320, 320);
+    const desiredVx = Phaser.Math.Clamp(dx * 9 * this.handlingMul, -320 * this.handlingMul, 320 * this.handlingMul);
     body.velocity.x = Phaser.Math.Linear(body.velocity.x, desiredVx, 1 - Math.exp(-14 * dt));
 
     const dy = this.anchorY - this.sprite.y;
@@ -74,8 +87,23 @@ export class PlayerCar {
       body.velocity.y = Math.min(0, body.velocity.y);
     }
 
+    const vy = body.velocity.y;
+    if (vy < -210) {
+      this.wasAirborne = true;
+    } else if (this.wasAirborne && vy > 60 && this.sprite.y > this.anchorY - 14) {
+      this.wasAirborne = false;
+      this.landingPending = true;
+    }
+
     const tilt = Phaser.Math.Clamp(body.velocity.x / 320, -1, 1) * 10;
     this.sprite.setAngle(tilt);
-    this.shadow.setPosition(this.sprite.x, this.anchorY + 34);
+    this.shadow.setPosition(this.sprite.x, this.anchorY + 62);
+  }
+
+  /** True once after a hard landing following a big upward knockback. */
+  consumeLanding(): boolean {
+    const pending = this.landingPending;
+    this.landingPending = false;
+    return pending;
   }
 }
