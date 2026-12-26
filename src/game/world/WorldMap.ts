@@ -17,6 +17,7 @@ export interface LootSpot {
   y: number;
   pool: string;
   sprite: Phaser.GameObjects.Image;
+  glow: Phaser.GameObjects.Rectangle;
   taken: boolean;
   respawnAt: number;
 }
@@ -73,14 +74,8 @@ const OVERWORLD_BUILDINGS: BuildingDef[] = [
     tex: 'bldgBarn', x: 170, y: 760, w: 64, h: 48,
     door: { dx: 186, dy: 806, dw: 20, dh: 12, targetX: 900, targetY: 1640, label: 'Nhà kho' },
   },
-  // Player home
+  // Player home (nhà player, không phải nhà sụp)
   { tex: 'building', x: 1330, y: 800, w: 52, h: 46 },
-  // Scattered ruins
-  { tex: 'building', x: 420, y: 200, w: 52, h: 46 },
-  { tex: 'building', x: 950, y: 330, w: 52, h: 46 },
-  { tex: 'building', x: 420, y: 950, w: 52, h: 46 },
-  { tex: 'building', x: 1000, y: 950, w: 52, h: 46 },
-  { tex: 'building', x: 150, y: 350, w: 52, h: 46 },
 ];
 
 /** Fenced yards with a GATE gap on the road side. Segments only. */
@@ -250,18 +245,6 @@ const LOOT_SPOTS: { x: number; y: number; pool: string }[] = [
   { x: 960, y: 1660, pool: 'interior' },
 ];
 
-/** Scattered dead trees / ruins decor on the overworld (visual only). */
-const DECOR: { tex: string; x: number; y: number; s: number }[] = [];
-for (let i = 0; i < 60; i += 1) {
-  const tex = i % 3 === 0 ? 'deadTree' : i % 3 === 1 ? 'ruin' : 'wreckProp';
-  DECOR.push({
-    tex,
-    x: 30 + ((i * 173) % (WORLD.width - 60)),
-    y: 30 + ((i * 271) % 1050), // overworld only
-    s: 0.8 + (i % 4) * 0.25,
-  });
-}
-
 export class WorldMap {
   static build(scene: Phaser.Scene): WorldData {
     const { width: W, height: H } = WORLD;
@@ -320,11 +303,6 @@ export class WorldMap {
     g.destroy();
     scene.add.image(0, 0, 'ground').setOrigin(0, 0).setDepth(0);
 
-    // decor (visual only, no colliders — keeps paths open)
-    for (const d of DECOR) {
-      scene.add.image(d.x, d.y, d.tex).setScale(d.s).setDepth(1).setAlpha(0.9);
-    }
-
     // --- colliders ---
     const colliders = scene.physics.add.staticGroup();
     const addCollider = (x: number, y: number, w: number, h: number) => {
@@ -342,6 +320,32 @@ export class WorldMap {
     for (const b of OVERWORLD_BUILDINGS) {
       addBuilding(b);
     }
+    // POI name signs floating above landmarks
+    const signs: [string, number, number][] = [
+      ['SIÊU THỊ', 216, 158],
+      ['TRẠM XĂNG', 1148, 158],
+      ['ĐỒN CẢNH SÁT', 1322, 458],
+      ['TRANG TRẠI', 202, 826],
+      ['NHÀ', 1356, 788],
+    ];
+    for (const [label, sx, sy] of signs) {
+      scene.add
+        .text(sx, sy, label, { fontFamily: 'monospace', fontSize: '10px', color: '#f6f1de', backgroundColor: '#00000088', padding: { x: 3, y: 1 } })
+        .setOrigin(0.5)
+        .setDepth(6);
+    }
+    // gate signs
+    for (const gate of OVERWORLD_GATES) {
+      scene.add
+        .text(gate.x + gate.w / 2, gate.y + gate.h + 8, `→ ${gate.label.toUpperCase()}`, {
+          fontFamily: 'monospace',
+          fontSize: '9px',
+          color: '#f4d35e',
+          backgroundColor: '#00000066',
+        })
+        .setOrigin(0.5)
+        .setDepth(6);
+    }
     for (const f of OVERWORLD_FENCES) {
       addCollider(f.x, f.y, f.w, f.h);
     }
@@ -353,6 +357,15 @@ export class WorldMap {
       for (const f of sm.fences) {
         addCollider(f.x, f.y, f.w, f.h);
       }
+      scene.add
+        .text(sm.exit.x + sm.exit.w / 2, sm.exit.y - 10, 'LỐI RA', {
+          fontFamily: 'monospace',
+          fontSize: '9px',
+          color: '#f4d35e',
+          backgroundColor: '#00000066',
+        })
+        .setOrigin(0.5)
+        .setDepth(6);
     }
     // world bounds
     addCollider(-20, -20, W + 40, 20);
@@ -407,8 +420,19 @@ export class WorldMap {
       }
     }
     for (const spot of allSpots) {
-      const sprite = scene.add.image(spot.x, spot.y, 'crate').setDepth(4);
-      loot.push({ x: spot.x, y: spot.y, pool: spot.pool, sprite, taken: false, respawnAt: 0 });
+      // glow pillar so loot is easy to spot across the sparse map
+      const glow = scene.add.rectangle(spot.x, spot.y - 18, 12, 44, 0xf4d35e, 0.1).setDepth(3);
+      const sprite = scene.add.image(spot.x, spot.y, 'crate').setDepth(4).setScale(2);
+      loot.push({ x: spot.x, y: spot.y, pool: spot.pool, sprite, glow, taken: false, respawnAt: 0 });
+      // gentle bob so crates catch the eye
+      scene.tweens.add({
+        targets: sprite,
+        y: spot.y - 3,
+        duration: 900 + Math.random() * 600,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
     }
 
     return {

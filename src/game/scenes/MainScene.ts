@@ -199,6 +199,7 @@ export class MainScene extends Phaser.Scene {
       if (spot.taken && this.time.now >= spot.respawnAt) {
         spot.taken = false;
         spot.sprite.setVisible(true);
+        spot.glow.setVisible(true);
       }
     }
 
@@ -276,6 +277,7 @@ export class MainScene extends Phaser.Scene {
         this.inventory.add(itemId);
         spot.taken = true;
         spot.sprite.setVisible(false);
+        spot.glow.setVisible(false);
         spot.respawnAt = this.time.now + TUNING.lootRespawnMs;
         this.floatText(spot.x, spot.y - 16, `+${ITEMS[itemId].name}`);
         this.invPanel.refresh();
