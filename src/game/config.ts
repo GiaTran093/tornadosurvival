@@ -6,6 +6,11 @@ export const GAME = {
   height: 640,
 } as const;
 
+export const ROAD = {
+  halfWidth: 112,
+  shoulder: 26,
+} as const;
+
 export const WORLD = {
   width: 1600,
   height: 1300,
@@ -14,6 +19,11 @@ export const WORLD = {
 } as const;
 
 export const TUNING = {
+  scrollSpeed: 120,
+  /** Distance (world px) between POI encounters while driving. */
+  poiGapMin: 700,
+  poiGapMax: 1100,
+  poiWarnDistance: 160,
   playerSpeed: 150,
   carMaxSpeed: 240,
   carReverseSpeed: 90,

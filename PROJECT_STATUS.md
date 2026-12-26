@@ -5,7 +5,12 @@ Khung hình logic 360×640, co giãn `Phaser.Scale.FIT`, đồ họa pixel (`pix
 
 > **Quy tắc bắt buộc đọc `AGENTS.md` trước khi sửa code** — đặc biệt: KHÔNG tái tạo tài nguyên "phế liệu" (scrap), phase 2 dùng vật phẩm nhặt được để lắp module.
 
-## Phase 2 — RPG top-down khám phá (hiện tại)
+## Cấu trúc scene (2 phase nối tiếp)
+
+- **`DriveScene` (`drive`)** — Phase 1: lái xe đường trường vô tận (`RoadScroller` + `PlayerCar`), module grid chỉ xem. Cứ ~700–1100m lại có **Point of Interest** (biển hiệu trạm xăng/siêu thị/trang trại/đồn cảnh sát hiện trên lề đường); đến nơi hiện bảng chọn **KHÁM PHÁ** → `scene.start('main')` hoặc **ĐI TIẾP** → lái tiếp, POI kế sau khoảng cách ngẫu nhiên.
+- **`MainScene` (`main`)** — Phase 2: map khám phá 1600×1300 như mô tả dưới. Chưa có đường quay lại `drive` (tạm thời một chiều theo yêu cầu).
+
+## Phase 2 — RPG top-down khám phá
 
 - **Map thế giới mở** 1600×1300 (`WorldMap.ts`): các "điểm dừng chân" quanh thành phố hoang tàn — **siêu thị, trạm xăng, đồn cảnh sát** (có thể vào nhà), **trang trại** (ruộng cây), **nhà player**. Nối nhau bằng đường nhựa; nhà hoang rải rác.
 - **Đi bộ là chính** (WASD/phím mũi tên hoặc kéo con trỏ). Xe sedan chỉ lái được trên đường (E hoặc nút VÀO XE khi đứng gần; phanh = nhả ga; **xăng cạn thì không đi được**).
@@ -15,9 +20,9 @@ Khung hình logic 360×640, co giãn `Phaser.Scale.FIT`, đồ họa pixel (`pix
 - HUD: thanh xăng, model xe mini top bar (`TopCarModel`, sẵn sàng hiển thị damage), túi đồ.
 - Chưa có thắng/thua, chưa có combat — theo yêu cầu user.
 
-## Phase 1 (đã thay thế)
+## Phase 1 — chill drive (đang là DriveScene)
 
-- Chill drive trên đường cong vô tận, xe tự chạy, lái trái/phải, lưới 6 ô module. Đã bị Phase 2 ghi đè (RoadScroller/PlayerCar đã xóa).
+- Chill drive trên đường cong vô tận, xe tự chạy, lái trái/phải, lưới 6 ô module (chỉ xem, không nâng cấp — lắp đồ ở Phase 2).
 
 ## Chạy local
 
@@ -53,7 +58,9 @@ src/
       Panels.ts            # InventoryPanel (túi đồ) + GaragePanel (lắp/so sánh module)
     systems/
       TopCarModel.ts       # model xe mini top bar, xóa pixel theo từng ô
-    scenes/MainScene.ts    # mode foot/drive, input, HUD, loot/door/interact
+    scenes/
+      DriveScene.ts        # phase 1: lái đường dài + POI prompt -> main
+      MainScene.ts         # phase 2: map khám phá, foot/drive, loot, garage
 ```
 
 ## Ghi chú cho công cụ AI khác
