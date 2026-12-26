@@ -1,6 +1,6 @@
 import type { ModuleType } from '../car/Modules.ts';
 
-export type ItemKind = 'part' | 'fuel' | 'food' | 'misc';
+export type ItemKind = 'part' | 'fuel' | 'food' | 'misc' | 'vehicle';
 
 export interface ItemDef {
   id: string;
@@ -9,6 +9,10 @@ export interface ItemDef {
   /** For parts: which module cell it installs into, and its quality tier. */
   moduleType?: ModuleType;
   tier?: number;
+  /** 'hang' = gắn được không cần ô (chậu cây nhỏ); 'slot' = cần ô module. */
+  mount?: 'hang' | 'slot';
+  /** For vehicle items: which CarSpec it switches to. */
+  carSpec?: string;
   desc: string;
   color: number;
 }
@@ -48,6 +52,27 @@ export const ITEMS: Record<string, ItemDef> = {
     kind: 'misc',
     desc: 'Vật phẩm y tế',
     color: 0xe63946,
+  },
+  water: {
+    id: 'water',
+    name: 'Nước uống',
+    kind: 'misc',
+    desc: 'Giải khát — bấm DÙNG để uống',
+    color: 0x4a9ec4,
+  },
+  energy_cell: {
+    id: 'energy_cell',
+    name: 'Pin năng lượng',
+    kind: 'misc',
+    desc: 'Điện tự sản xuất — bếp ga cần pin để nấu',
+    color: 0xe8c34a,
+  },
+  meal: {
+    id: 'meal',
+    name: 'Suất ăn nóng',
+    kind: 'food',
+    desc: 'Bữa ăn do bếp ga nấu — no lâu hơn',
+    color: 0xd9822b,
   },
   part_engine_1: {
     id: 'part_engine_1',
@@ -123,21 +148,67 @@ export const ITEMS: Record<string, ItemDef> = {
   },
   planter: {
     id: 'planter',
-    name: 'Chậu rau',
-    kind: 'part',
-    moduleType: 'garden',
-    tier: 1,
-    desc: 'Lắp lên xe để trồng thực phẩm',
+    name: 'Chậu cây nhỏ',
+    kind: 'misc',
+    mount: 'hang',
+    desc: 'Gắn bên hông/cửa xe — +1 thực phẩm mỗi vụ, không cần ô',
     color: 0x4a9e4a,
   },
   planter_big: {
     id: 'planter_big',
-    name: 'Chậu rau lớn',
+    name: 'Thùng xốp trồng rau',
     kind: 'part',
     moduleType: 'garden',
     tier: 2,
-    desc: 'Vườn trên xe năng suất cao',
+    mount: 'slot',
+    desc: 'Vườn nhỏ trên xe — cần ô Vườn, năng suất cao',
     color: 0x2f7d32,
+  },
+  stove_mini: {
+    id: 'stove_mini',
+    name: 'Bếp ga mini',
+    kind: 'part',
+    moduleType: 'stove',
+    tier: 1,
+    mount: 'slot',
+    desc: 'Nấu ăn trên xe — cần ô Bếp và 1 pin mỗi mẻ',
+    color: 0xd9822b,
+  },
+  water_kit: {
+    id: 'water_kit',
+    name: 'Bộ lọc nước',
+    kind: 'part',
+    moduleType: 'water',
+    tier: 1,
+    mount: 'slot',
+    desc: 'Tự lọc nước uống trên xe — cần ô Lọc nước',
+    color: 0x4a9ec4,
+  },
+  solar_panel: {
+    id: 'solar_panel',
+    name: 'Pin mặt trời gấp',
+    kind: 'part',
+    moduleType: 'solar',
+    tier: 1,
+    mount: 'slot',
+    desc: 'Sạc pin trên xe — cần ô Pin mặt trời',
+    color: 0xe8c34a,
+  },
+  car_pickup: {
+    id: 'car_pickup',
+    name: 'Bán tải bỏ hoang',
+    kind: 'vehicle',
+    carSpec: 'pickup',
+    desc: 'Xe lớn hơn — 8 ô module, có slot lọc nước',
+    color: 0x8a6a4a,
+  },
+  car_van: {
+    id: 'car_van',
+    name: 'Xe van bỏ hoang',
+    kind: 'vehicle',
+    carSpec: 'van',
+    desc: 'Xe lớn nhất — 12 ô, đủ mọi module tự lực',
+    color: 0x5d8a4a,
   },
   jerky: {
     id: 'jerky',

@@ -40,12 +40,12 @@ export interface WorldData {
 
 /** Item pools per POI — what crates can drop. */
 export const LOOT_POOLS: Record<string, string[]> = {
-  supermarket: ['food_can', 'bread', 'medkit', 'part_seat_2', 'fuel_bottle'],
-  gas: ['fuel_bottle', 'fuel_can', 'part_battery_2', 'medkit', 'planter'],
-  police: ['medkit', 'part_armor_2', 'fuel_bottle', 'food_can', 'jerky'],
-  farm: ['food_can', 'bread', 'part_wheel_2', 'part_wheel_3', 'planter'],
-  home: ['part_engine_1', 'part_engine_2', 'food_can', 'fuel_bottle', 'planter', 'jerky'],
-  interior: ['medkit', 'part_engine_1', 'part_seat_2', 'food_can', 'jerky', 'planter', 'part_wheel_2'],
+  supermarket: ['food_can', 'bread', 'medkit', 'part_seat_2', 'fuel_bottle', 'stove_mini', 'meal'],
+  gas: ['fuel_bottle', 'fuel_can', 'part_battery_2', 'medkit', 'planter_big', 'water_kit', 'solar_panel'],
+  police: ['medkit', 'part_armor_2', 'fuel_bottle', 'food_can', 'jerky', 'car_pickup'],
+  farm: ['food_can', 'bread', 'part_wheel_2', 'part_wheel_3', 'planter_big', 'car_pickup', 'water'],
+  home: ['part_engine_1', 'part_engine_2', 'food_can', 'fuel_bottle', 'planter', 'jerky', 'stove_mini', 'car_van'],
+  interior: ['medkit', 'part_engine_1', 'part_seat_2', 'food_can', 'jerky', 'planter_big', 'part_wheel_2', 'water_kit', 'solar_panel', 'car_van'],
 };
 
 // ---------- MAP: một thế giới duy nhất, POI là khu vực ngoài trời ----------

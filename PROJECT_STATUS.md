@@ -17,16 +17,22 @@ MainScene (main)            Overworld 1600×1400: đường + nhà + 4 cổng PO
 ```
 
 - **State chung** (`state.ts`): `inventory`, `carModules` (singleton), `worldState.fuel`, `worldState.returnTo` ('main'|'drive' — POI exit tự quay về nơi đã vào).
+- **DriveScene**: xe **tự lái** (steer về tâm đường mỗi frame, không input lái). Click ô module → GaragePanel (nâng cấp/thay bằng item trong túi); rê chuột lên ô → tooltip tên/mô tả/chỉ số. `CarProduction` chạy ở đây nữa → xe tự sản xuất ngay cả khi đang lái.
 - **POI exit**: đi vào `< LỐI RA` (góc dưới-trái outdoor) → `scene.start(returnTo)` tự động, KHÔNG có bảng hỏi.
 - **Loot**: lại gần crate → panel **LỤC SOÁT THÙNG** cho phép NHẶT / BỎ QUA; vật phẩm là part sẽ hiện **bảng so sánh** với module đang lắp trên xe (`installCompareLines` trong Panels.ts).
 
 ## Phase 2 — RPG top-down
 
 - **Overworld** (`WorldMap.ts`): đất khô, đường nhựa, nhà player + xe, 4 cổng POI (gas/supermarket/police/farm), vài cây đổ. Chỉ collider là nhà + world bounds. `physics.world.setBounds(0,0,W,H)` BẮT BUỘC — mặc định arcade bounds = màn hình 360×640 sẽ kẹt player ở góc.
-- **POI maps** (`PoiMaps.ts` + `TileKit.ts`): mỗi POI outdoor ~36×26 tiles (576×416) — đất, bê tông, đường, hàng rào 2 cổng (vào giữa / ra trái), nhà chính vào được + nhà đổ nát đặc thêm; indoor ~28–38×20–24 tiles với quầy/kệ/thảm. Tile 16px vẽ runtime, collision theo `SOLID_TILES`.
+- **POI maps** (`PoiMaps.ts` + `TileKit.ts`): mỗi POI outdoor ~36×26 tiles (576×416) — đất, bê tông, đường, hàng rào 2 cổng (vào giữa / ra trái), nhà chính vào được (scale ×1.5) + nhà đổ nát đặc thêm; indoor ~28–38×20–24 tiles với quầy/kệ/thảm. Tile 16px vẽ runtime, collision theo `SOLID_TILES`. **Khi đổi BUILDING_SCALE phải chỉnh lại tọa độ `doors` trong PoiMaps** (cửa nằm sát mép dưới nhà).
 - **Đi bộ** WASD/phím mũi tên/kéo con trỏ. Trong MainScene có thể lái xe trên đường (E / nút VÀO XE; xăng cạn không đi được).
 - **Gara**: 6 ô module, chọn ô → linh kiện phù hợp trong túi + so sánh chỉ số → LẮP.
-- **Vườn xe (self-sustain)**: ô `garden` chứa tối đa `GARDEN_MAX_PLANTERS=4` chậu. Mỗi `planter` lắp = +1 chậu, `planter_big` = +2. Cứ 40s, `planterCount()` chậu → +N `food_can` vào túi. Ô vườn hiển thị `×N chậu` trong gara và số chậu trên lưới xe.
+- **Nhiều loại xe** (`CAR_SPECS` trong Modules.ts): Sedan 3×2=6 ô → Bán tải 4×2=8 ô → Xe van 4×3=12 ô. Xe lớn là **item `kind:'vehicle'`** (`car_pickup`, `car_van`) nhặt may mắn ở POI/nhà — ở gara bấm ĐỔI → `setCarModules(new CarModules(spec))` + scene restart (state persist).
+- **Module types**: engine/wheel/seat/armor/battery + tiện ích `garden`(vườn), `stove`(bếp), `water`(lọc nước), `solar`(pin mặt trời). Ô tiện ích chỉ có trên xe lớn.
+- **Tự lực (CarProduction.ts)**: vườn→`food_can` (mỗi chậu +1/40s, gồm cả chậu treo `hangPlanters` ≤3), bếp→`meal` (tốn 1 `energy_cell`/50s), lọc nước→`water`/60s, pin mặt trời→`energy_cell`/60s. Chạy ở cả DriveScene lẫn MainScene.
+- **Phụ kiện treo** (`mount:'hang'`, không cần ô): `planter` chậu cây nhỏ → +1 thực phẩm/vụ, gắn ở gara (mục không-chọn-ô).
+- **UI**: GaragePanel/InventoryPanel đã fix căn chỉnh (trước container bị setPosition đè lên tọa độ tuyệt đối → bảng lệch khỏi màn hình).
+- **POI maps**: nhà scale ×1.5, props ×1.2, crate ×2.4; nhân vật 'player' vẽ lại 20×26 (đầu/tóc/thân/tay/chân rõ).
 - Item: `fuel_can`/`fuel_bottle` (xăng), `food_can`/`bread`/`jerky` (ăn), `medkit`, parts engine/wheel/armor/battery/seat T1–3, `planter`/`planter_big`.
 - HUD: thanh xăng, `TopCarModel` mini top bar, túi đồ (fuel có nút DÙNG đổ xăng).
 - Chưa có thắng/thua, chưa có combat.

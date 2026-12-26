@@ -1,13 +1,16 @@
 import Phaser from 'phaser';
 import { GAME, TUNING, WORLD } from '../config.ts';
 import { CarRig } from '../car/CarRig.ts';
+import { CAR_SPECS, MODULE_INFO } from '../car/Modules.ts';
+import { CarModules } from '../car/Modules.ts';
 import { DrivableCar } from '../objects/Car.ts';
 import { Player } from '../objects/Player.ts';
 import { WorldMap, LOOT_POOLS, type WorldData } from '../world/WorldMap.ts';
 import { ITEMS } from '../items/Items.ts';
-import { inventory, carModules, worldState } from '../state.ts';
+import { inventory, carModules, setCarModules, worldState } from '../state.ts';
 import { InventoryPanel, GaragePanel, showLootPrompt, installCompareLines } from '../ui/Panels.ts';
 import { TopCarModel } from '../systems/TopCarModel.ts';
+import { CarProduction } from '../systems/CarProduction.ts';
 import { paintTextures } from '../textures.ts';
 
 /**
@@ -34,9 +37,9 @@ export class MainScene extends Phaser.Scene {
   private interactBtn!: Phaser.GameObjects.Container;
   private garageBtn!: Phaser.GameObjects.Container;
   private joyVector = { x: 0, y: 0 };
-  private gardenTimer = 0;
   private lootPrompt: Phaser.GameObjects.Container | null = null;
-  private static readonly GARDEN_PERIOD = 40;
+  private production!: CarProduction;
+  private cellInfo!: Phaser.GameObjects.Text;
 
   constructor() {
     super('main');
@@ -54,8 +57,12 @@ export class MainScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       worldState.fuel = this.car.fuel;
     });
-    this.rig = new CarRig(this, this.car.sprite, (i) => this.onCellTap(i), carModules);
+    this.rig = new CarRig(this, this.car.sprite, (i) => this.onCellTap(i), carModules, (i) => this.onCellHover(i));
     this.topModel = new TopCarModel(this, GAME.width - 46, 40);
+    this.production = new CarProduction({
+      carPos: () => ({ x: this.car.sprite.x, y: this.car.sprite.y - 50 }),
+      floatText: (x, y, msg) => this.floatText(x, y, msg),
+    });
 
     this.physics.add.collider(this.player.sprite, this.world.colliders);
     this.physics.add.collider(this.car.sprite, this.world.colliders);
@@ -80,7 +87,18 @@ export class MainScene extends Phaser.Scene {
     this.makeHudButton(10, GAME.height - 34, 100, 'LÊN ĐƯỜNG', () => this.scene.start('drive'));
 
     this.invPanel = new InventoryPanel(this, inventory, (id) => this.useItem(id));
-    this.garage = new GaragePanel(this, this.rig, inventory, () => this.refreshHud());
+    this.garage = new GaragePanel(this, this.rig, inventory, () => this.refreshHud(), (spec) => this.changeVehicle(spec));
+
+    this.cellInfo = this.add
+      .text(10, GAME.height - 96, '', {
+        fontFamily: 'monospace',
+        fontSize: '11px',
+        color: '#f6f1de',
+        backgroundColor: '#000000aa',
+        padding: { x: 5, y: 3 },
+      })
+      .setDepth(20)
+      .setVisible(false);
 
     // input
     this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,E,SPACE') as { [k: string]: Phaser.Input.Keyboard.Key };
@@ -147,6 +165,36 @@ export class MainScene extends Phaser.Scene {
     }
   }
 
+  private onCellHover(index: number | null): void {
+    if (index === null || this.garage.isVisible || this.mode !== 'foot') {
+      this.cellInfo.setVisible(false);
+      return;
+    }
+    const cell = this.rig.modules.cells[index];
+    if (!cell) {
+      this.cellInfo.setVisible(false);
+      return;
+    }
+    const info = MODULE_INFO[cell.type];
+    const stat =
+      cell.type === 'garden'
+        ? `×${cell.planters} chậu — +${cell.planters} thực phẩm/vụ`
+        : `Lv${cell.level} — HP ${cell.hp}/${cell.maxHp}${cell.broken ? ' (HỎNG)' : ''}`;
+    this.cellInfo.setText(`${info.name}\n${info.desc}\n${stat}`);
+    this.cellInfo.setVisible(true);
+  }
+
+  private changeVehicle(carSpec: string): void {
+    const spec = CAR_SPECS[carSpec];
+    if (!spec) {
+      return;
+    }
+    setCarModules(new CarModules(spec));
+    // restart the scene so the rig/world rebuild around the new car;
+    // inventory/fuel/modules persist via the shared state singletons
+    this.scene.restart({ px: this.player.position.x, py: this.player.position.y });
+  }
+
   private nearCar(dist: number): boolean {
     const p = this.player.position;
     return Phaser.Math.Distance.Between(p.x, p.y, this.car.sprite.x, this.car.sprite.y) < dist;
@@ -186,9 +234,9 @@ export class MainScene extends Phaser.Scene {
       this.car.addFuel(amount);
       inventory.remove(itemId, 1);
       this.floatText(this.car.sprite.x, this.car.sprite.y - 40, `+${amount} xăng`);
-    } else if (def.kind === 'food') {
+    } else if (def.kind === 'food' || def.id === 'water') {
       inventory.remove(itemId, 1);
-      this.floatText(this.player.position.x, this.player.position.y - 20, 'Đã ăn');
+      this.floatText(this.player.position.x, this.player.position.y - 20, def.id === 'water' ? 'Đã uống nước' : 'Đã ăn');
     } else {
       this.floatText(this.player.position.x, this.player.position.y - 20, def.name);
     }
@@ -224,23 +272,7 @@ export class MainScene extends Phaser.Scene {
     this.rig.syncTo(this.car.sprite);
     this.updateInteractButtons();
     this.updateFuelBar();
-    this.updateGarden(dt);
-  }
-
-  /** Mounted planters on the car slowly grow food into the bag. */
-  private updateGarden(dt: number): void {
-    const count = this.rig.modules.planterCount();
-    if (count === 0) {
-      this.gardenTimer = 0;
-      return;
-    }
-    this.gardenTimer += dt;
-    if (this.gardenTimer >= MainScene.GARDEN_PERIOD) {
-      this.gardenTimer = 0;
-      inventory.add('food_can', count);
-      this.floatText(this.car.sprite.x, this.car.sprite.y - 50, `+${count} đồ hộp (vườn ×${count})`);
-      this.invPanel.refresh();
-    }
+    this.production.update(dt);
   }
 
   private updateFoot(_dt: number): void {

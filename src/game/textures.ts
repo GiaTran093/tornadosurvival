@@ -77,17 +77,35 @@ export function paintTextures(scene: Phaser.Scene): void {
     g.fillRect(15, 17, 15, 3);
   });
 
-  // On-foot survivor, top-down
-  stamp(scene, 'player', 12, 16, (g) => {
-    g.fillStyle(0x3d4c5c);
-    g.fillRect(3, 2, 6, 9);
-    g.fillStyle(0xd9a066);
-    g.fillRect(4, 0, 4, 3);
+  // On-foot survivor, top-down — bigger so head/torso/limbs read clearly
+  stamp(scene, 'player', 20, 26, (g) => {
+    // legs + boots
     g.fillStyle(0x2b2b30);
-    g.fillRect(3, 11, 2, 4);
-    g.fillRect(7, 11, 2, 4);
+    g.fillRect(6, 17, 3, 8);
+    g.fillRect(11, 17, 3, 8);
+    g.fillStyle(0x1c1c22);
+    g.fillRect(6, 23, 3, 2);
+    g.fillRect(11, 23, 3, 2);
+    // arms
+    g.fillStyle(0x6d4a3a);
+    g.fillRect(2, 8, 3, 9);
+    g.fillRect(15, 8, 3, 9);
+    g.fillStyle(0xd9a066);
+    g.fillRect(2, 15, 3, 2);
+    g.fillRect(15, 15, 3, 2);
+    // torso / jacket
     g.fillStyle(0x8a4a3a);
-    g.fillRect(2, 5, 8, 5);
+    g.fillRect(5, 7, 10, 11);
+    g.fillStyle(0x6d3a2d);
+    g.fillRect(5, 7, 10, 2);
+    g.fillRect(9, 7, 2, 11); // zipper line
+    // head + hair
+    g.fillStyle(0xd9a066);
+    g.fillRect(6, 0, 8, 7);
+    g.fillStyle(0x4a3226);
+    g.fillRect(6, 0, 8, 3);
+    g.fillRect(6, 1, 2, 4);
+    g.fillRect(12, 1, 2, 4);
   });
 
   // Lootable container

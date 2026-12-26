@@ -11,6 +11,9 @@ import { paintTextures } from '../textures.ts';
 
 type SubKey = 'outdoor' | 'indoor';
 
+/** Buildings render ~1.5x so they read at the bigger survivor's scale. */
+const BUILDING_SCALE = 1.5;
+
 /**
  * Standalone POI map (Pokemon-style): an outdoor lot with fences, props
  * and a building; the building door leads to a tile-based interior
@@ -131,13 +134,13 @@ export class PoiScene extends Phaser.Scene {
     // props + buildings + signs + loot in one container
     const group = this.add.container(0, 0);
     for (const p of sub.props) {
-      group.add(this.add.image(p.x, p.y, p.tex).setScale(p.s ?? 1).setDepth(2).setAlpha(0.95));
+      group.add(this.add.image(p.x, p.y, p.tex).setScale((p.s ?? 1) * 1.2).setDepth(2).setAlpha(0.95));
     }
     for (const b of sub.buildings) {
-      const img = this.add.image(b.x, b.y, b.tex).setOrigin(0, 0).setDepth(5);
+      const img = this.add.image(b.x, b.y, b.tex).setOrigin(0, 0).setScale(BUILDING_SCALE).setDepth(5);
       group.add(img);
       this.physics.add.existing(img, true);
-      (img.body as Phaser.Physics.Arcade.Body).setSize(b.w, b.h);
+      (img.body as Phaser.Physics.Arcade.Body).setSize(b.w * BUILDING_SCALE, b.h * BUILDING_SCALE);
       this.colliders.add(img);
     }
     group.add(
@@ -156,7 +159,7 @@ export class PoiScene extends Phaser.Scene {
     // loot crates
     for (const spot of sub.loot) {
       const glow = this.add.rectangle(spot.x, spot.y - 18, 12, 44, 0xf4d35e, 0.1).setDepth(3);
-      const sprite = this.add.image(spot.x, spot.y, 'crate').setDepth(4).setScale(2);
+      const sprite = this.add.image(spot.x, spot.y, 'crate').setDepth(4).setScale(2.4);
       group.add([glow, sprite]);
       this.loot.push({ x: spot.x, y: spot.y, pool: spot.pool, sprite, glow, taken: false, respawnAt: 0 });
       this.tweens.add({

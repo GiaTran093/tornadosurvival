@@ -12,8 +12,8 @@ export class Player {
     this.sprite.setDepth(10);
     this.sprite.setCollideWorldBounds(true);
     const body = this.sprite.body as Phaser.Physics.Arcade.Body;
-    body.setSize(8, 10);
-    body.setOffset(2, 3);
+    body.setSize(12, 17);
+    body.setOffset(4, 5);
   }
 
   setMove(x: number, y: number): void {

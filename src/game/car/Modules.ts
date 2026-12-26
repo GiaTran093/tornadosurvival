@@ -1,6 +1,6 @@
 import { TUNING } from '../config.ts';
 
-export type ModuleType = 'engine' | 'wheel' | 'seat' | 'armor' | 'battery' | 'garden';
+export type ModuleType = 'engine' | 'wheel' | 'seat' | 'armor' | 'battery' | 'garden' | 'stove' | 'water' | 'solar';
 
 export interface CarSpec {
   name: string;
@@ -21,6 +21,28 @@ export const SEDAN_SPEC: CarSpec = {
   layout: ['wheel', 'engine', 'wheel', 'wheel', 'garden', 'wheel'],
 };
 
+/** Bigger wreck found out in the world: 4x2 = 8 cells, first utility slots. */
+export const PICKUP_SPEC: CarSpec = {
+  name: 'Bán tải cũ',
+  cols: 4,
+  rows: 2,
+  layout: ['wheel', 'engine', 'engine', 'wheel', 'wheel', 'garden', 'water', 'wheel'],
+};
+
+/** Top-tier mobile base: 4x3 = 12 cells, every self-sustain module fits. */
+export const VAN_SPEC: CarSpec = {
+  name: 'Xe van hoang',
+  cols: 4,
+  rows: 3,
+  layout: ['wheel', 'engine', 'engine', 'wheel', 'wheel', 'stove', 'solar', 'seat', 'wheel', 'garden', 'water', 'seat'],
+};
+
+export const CAR_SPECS: Record<string, CarSpec> = {
+  sedan: SEDAN_SPEC,
+  pickup: PICKUP_SPEC,
+  van: VAN_SPEC,
+};
+
 export const MINI_ZONES: MiniZone[] = ['wheelF', 'engine', 'wheelF', 'wheelR', 'cabin', 'wheelR'];
 
 export const MODULE_INFO: Record<ModuleType, { name: string; color: number; desc: string }> = {
@@ -29,7 +51,10 @@ export const MODULE_INFO: Record<ModuleType, { name: string; color: number; desc
   seat: { name: 'Ghế ngồi', color: 0x4a7fb5, desc: 'Nội thất, +điểm sinh tồn' },
   armor: { name: 'Giáp xe', color: 0x5d8a4a, desc: 'Giảm sát thương va chạm' },
   battery: { name: 'Ắc quy', color: 0x8a5fb0, desc: 'Cấp điện cho module (+10% chỉ số)' },
-  garden: { name: 'Vườn xe', color: 0x4a9e4a, desc: 'Chậu rau tự trồng thực phẩm — mỗi chậu +1 đồ hộp/vụ' },
+  garden: { name: 'Vườn xe', color: 0x4a9e4a, desc: 'Thùng trồng rau — mỗi chậu +1 đồ hộp/vụ' },
+  stove: { name: 'Bếp ga', color: 0xd9822b, desc: 'Nấu ăn — cần 1 pin mỗi mẻ' },
+  water: { name: 'Lọc nước', color: 0x4a9ec4, desc: 'Tự lọc nước uống' },
+  solar: { name: 'Pin mặt trời', color: 0xe8c34a, desc: 'Sạc pin cho bếp và đồ điện' },
 };
 
 export const CELL_COLORS: Record<ModuleType, number> = {
@@ -39,6 +64,9 @@ export const CELL_COLORS: Record<ModuleType, number> = {
   armor: MODULE_INFO.armor.color,
   battery: MODULE_INFO.battery.color,
   garden: MODULE_INFO.garden.color,
+  stove: MODULE_INFO.stove.color,
+  water: MODULE_INFO.water.color,
+  solar: MODULE_INFO.solar.color,
 };
 
 export interface CellState {
@@ -70,6 +98,8 @@ export interface CarStats {
 export class CarModules {
   readonly cells: CellState[] = [];
   readonly spec: CarSpec;
+  /** Small herb pots hung on the doors/windows — no grid slot needed. */
+  hangPlanters = 0;
 
   constructor(spec: CarSpec = SEDAN_SPEC) {
     this.spec = spec;
@@ -129,12 +159,32 @@ export class CarModules {
     return prev;
   }
 
-  /** Total mounted planters across all intact garden cells. */
+  /** Mount a hangable herb pot. Returns false when at the cap. */
+  addHangPlanter(): boolean {
+    if (this.hangPlanters >= 3) {
+      return false;
+    }
+    this.hangPlanters += 1;
+    return true;
+  }
+
+  /** Total food producers: garden-cell planters + hung herb pots. */
   planterCount(): number {
-    let n = 0;
+    let n = this.hangPlanters;
     for (const cell of this.cells) {
       if (cell.type === 'garden' && !cell.broken) {
         n += cell.planters;
+      }
+    }
+    return n;
+  }
+
+  /** Count of intact cells of a utility type (stove/water/solar). */
+  countType(type: ModuleType): number {
+    let n = 0;
+    for (const cell of this.cells) {
+      if (cell.type === type && !cell.broken) {
+        n += 1;
       }
     }
     return n;
@@ -147,6 +197,7 @@ export class CarModules {
     let armor = 0;
     let seats = 0;
     let planters = 0;
+    let utility = 0;
     let batteryBroken = false;
 
     for (let i = 0; i < this.cells.length; i += 1) {
@@ -175,6 +226,11 @@ export class CarModules {
         case 'garden':
           planters += cell.planters;
           break;
+        case 'stove':
+        case 'water':
+        case 'solar':
+          utility += 1;
+          break;
         case 'battery':
           break;
       }
@@ -183,7 +239,7 @@ export class CarModules {
     let speedMul = 0.7 + 0.12 * engine;
     let handlingMul = 0.65 + 0.09 * wheel;
     let damageMul = 1.1 - 0.07 * armor;
-    const survivalMul = 1 + 0.05 * seats + 0.03 * planters;
+    const survivalMul = 1 + 0.05 * seats + 0.03 * planters + 0.04 * utility;
 
     if (batteryBroken) {
       speedMul *= 0.9;

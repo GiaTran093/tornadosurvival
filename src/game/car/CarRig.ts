@@ -22,6 +22,7 @@ export class CarRig {
     sprite: Phaser.Physics.Arcade.Sprite,
     onSelect: (index: number) => void,
     modules?: CarModules,
+    onHover?: (index: number | null) => void,
   ) {
     this.modules = modules ?? carModules;
     this.onSelect = onSelect;
@@ -40,6 +41,10 @@ export class CarRig {
       const cell = scene.add.rectangle(x, y, cellW - 2, cellH - 2, 0xffffff).setDepth(9);
       cell.setInteractive({ useHandCursor: true });
       cell.on('pointerdown', () => this.select(i));
+      if (onHover) {
+        cell.on('pointerover', () => onHover(i));
+        cell.on('pointerout', () => onHover(null));
+      }
       const lv = scene.add
         .text(x + cellW / 2 - 5, y - cellH / 2 + 1, '', {
           fontFamily: 'monospace',

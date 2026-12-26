@@ -57,10 +57,10 @@ const POIS: Record<PoiId, PoiDef> = {
         ...fenceBorder(36, 26, [[4, 4], [15, 5]]), // lối ra (trái) + cổng vào (giữa)
       ],
       props: [
-        { tex: 'canopy', x: 270, y: 118, s: 1 },
-        { tex: 'gasPump', x: 295, y: 168, s: 1.3 },
-        { tex: 'gasPump', x: 345, y: 173, s: 1.3 },
-        { tex: 'gasPump', x: 395, y: 168, s: 1.3 },
+        { tex: 'canopy', x: 270, y: 152, s: 1 },
+        { tex: 'gasPump', x: 295, y: 205, s: 1.3 },
+        { tex: 'gasPump', x: 345, y: 210, s: 1.3 },
+        { tex: 'gasPump', x: 395, y: 205, s: 1.3 },
         { tex: 'wreckCar', x: 170, y: 300, s: 1.1 },
         { tex: 'wreckCar', x: 430, y: 292, s: 1 },
         { tex: 'wreckProp', x: 490, y: 330, s: 1 },
@@ -75,7 +75,7 @@ const POIS: Record<PoiId, PoiDef> = {
         { tex: 'building', x: 90, y: 60, w: 44, h: 64 }, // nhà đổ nát
         { tex: 'ruin', x: 480, y: 215, w: 28, h: 22 }, // đống đổ nát
       ],
-      doors: [{ x: 300, y: 106, w: 26, h: 16, to: 'indoor', label: 'Vào văn phòng' }],
+      doors: [{ x: 312, y: 130, w: 30, h: 18, to: 'indoor', label: 'Vào văn phòng' }],
       loot: [
         { x: 180, y: 320, pool: 'gas' },
         { x: 360, y: 325, pool: 'gas' },
@@ -134,7 +134,7 @@ const POIS: Record<PoiId, PoiDef> = {
         { tex: 'building', x: 90, y: 70, w: 44, h: 64 }, // nhà đổ nát
         { tex: 'ruin', x: 470, y: 230, w: 28, h: 22 },
       ],
-      doors: [{ x: 272, y: 110, w: 30, h: 16, to: 'indoor', label: 'Vào cửa hàng' }],
+      doors: [{ x: 289, y: 138, w: 30, h: 18, to: 'indoor', label: 'Vào cửa hàng' }],
       loot: [
         { x: 180, y: 330, pool: 'supermarket' },
         { x: 380, y: 335, pool: 'supermarket' },
@@ -196,7 +196,7 @@ const POIS: Record<PoiId, PoiDef> = {
         { tex: 'building', x: 400, y: 75, w: 44, h: 64 }, // nhà đổ nát
         { tex: 'ruin', x: 120, y: 200, w: 28, h: 22 },
       ],
-      doors: [{ x: 272, y: 110, w: 28, h: 16, to: 'indoor', label: 'Vào đồn' }],
+      doors: [{ x: 288, y: 137, w: 28, h: 18, to: 'indoor', label: 'Vào đồn' }],
       loot: [
         { x: 160, y: 325, pool: 'police' },
         { x: 370, y: 330, pool: 'police' },
@@ -257,7 +257,7 @@ const POIS: Record<PoiId, PoiDef> = {
         { tex: 'building', x: 80, y: 80, w: 44, h: 64 }, // nhà nông trại đổ
         { tex: 'ruin', x: 300, y: 210, w: 28, h: 22 },
       ],
-      doors: [{ x: 448, y: 110, w: 30, h: 16, to: 'indoor', label: 'Vào nhà kho' }],
+      doors: [{ x: 463, y: 136, w: 30, h: 18, to: 'indoor', label: 'Vào nhà kho' }],
       loot: [
         { x: 160, y: 330, pool: 'farm' },
         { x: 300, y: 340, pool: 'farm' },

@@ -1,28 +1,35 @@
 import Phaser from 'phaser';
 import { GAME, TUNING } from '../config.ts';
 import { CarRig } from '../car/CarRig.ts';
+import { CAR_SPECS, MODULE_INFO } from '../car/Modules.ts';
+import { CarModules } from '../car/Modules.ts';
 import { PlayerCar } from '../objects/PlayerCar.ts';
 import { RoadScroller } from '../systems/RoadScroller.ts';
 import { TopCarModel } from '../systems/TopCarModel.ts';
+import { CarProduction } from '../systems/CarProduction.ts';
 import { paintTextures } from '../textures.ts';
-import { worldState } from '../state.ts';
+import { inventory, setCarModules, worldState } from '../state.ts';
+import { GaragePanel } from '../ui/Panels.ts';
 
 const POI_NAMES = ['Trạm xăng', 'Siêu thị', 'Đồn cảnh sát', 'Trang trại'];
 const POI_TEX = ['bldgGas', 'bldgShop', 'bldgPolice', 'bldgBarn'];
 const POI_SCENES = ['gas', 'supermarket', 'police', 'farm'];
 
 /**
- * Phase 1 driving layer: the car cruises an endless ruined highway.
- * Every so often a Point of Interest appears ahead — the player can
- * keep driving or disembark into the Phase 2 exploration map ('main').
+ * Phase 1 driving layer: the car cruises an endless ruined highway
+ * hands-free — it steers itself along the road centre while the player
+ * manages the module grid (click a cell to open the garage panel,
+ * hover for info). Every so often a Point of Interest appears ahead.
  */
 export class DriveScene extends Phaser.Scene {
   private road!: RoadScroller;
   private player!: PlayerCar;
   private rig!: CarRig;
+  private garage!: GaragePanel;
+  private production!: CarProduction;
   topModel!: TopCarModel;
   private distanceText!: Phaser.GameObjects.Text;
-  private hint!: Phaser.GameObjects.Text;
+  private cellInfo!: Phaser.GameObjects.Text;
   private poiMarker: Phaser.GameObjects.Image | null = null;
   private poiLabel: Phaser.GameObjects.Text | null = null;
 
@@ -39,7 +46,12 @@ export class DriveScene extends Phaser.Scene {
     paintTextures(this);
     this.road = new RoadScroller(this);
     this.player = new PlayerCar(this, GAME.width / 2, Math.round(GAME.height * 0.78));
-    this.rig = new CarRig(this, this.player.sprite, () => this.onCellTap());
+    this.rig = new CarRig(this, this.player.sprite, () => this.onCellTap(), undefined, (i) => this.onCellHover(i));
+    this.garage = new GaragePanel(this, this.rig, inventory, () => this.refreshCar(), (spec) => this.changeVehicle(spec));
+    this.production = new CarProduction({
+      carPos: () => ({ x: this.player.sprite.x, y: this.player.sprite.y - 70 }),
+      floatText: (x, y, msg) => this.floatText(x, y, msg),
+    });
     this.topModel = new TopCarModel(this, GAME.width - 60, 38);
 
     // HUD
@@ -51,28 +63,25 @@ export class DriveScene extends Phaser.Scene {
       .text(GAME.width / 2 - 30, 32, 'HÀNH TRÌNH', { fontFamily: 'monospace', fontSize: '11px', color: '#7bd88f' })
       .setDepth(20);
 
-    this.hint = this.add
-      .text(GAME.width / 2, GAME.height - 26, 'Chạm và kéo để lái • Ô module chỉ xem — lắp đồ ở nhà', {
+    this.add
+      .text(GAME.width / 2, GAME.height - 20, 'Xe tự lái • Click ô module để nâng cấp • rê chuột để xem thông tin', {
         fontFamily: 'monospace',
-        fontSize: '12px',
+        fontSize: '11px',
         color: '#f6f1de',
       })
       .setOrigin(0.5, 0.5)
       .setDepth(20);
 
-    const steer = (pointer: Phaser.Input.Pointer) => {
-      if (this.promptOpen) {
-        return;
-      }
-      if (!pointer.isDown) {
-        return;
-      }
-      this.player.steerTo(pointer.worldX);
-      this.hint.setVisible(false);
-    };
-    this.input.on('pointerdown', steer);
-    this.input.on('pointermove', steer);
-    this.input.mouse?.disableContextMenu();
+    this.cellInfo = this.add
+      .text(10, GAME.height - 96, '', {
+        fontFamily: 'monospace',
+        fontSize: '11px',
+        color: '#f6f1de',
+        backgroundColor: '#000000aa',
+        padding: { x: 5, y: 3 },
+      })
+      .setDepth(20)
+      .setVisible(false);
 
     this.physics.world.on('worldstep', () => {
       this.player.syncVisual(this.time.now);
@@ -81,27 +90,66 @@ export class DriveScene extends Phaser.Scene {
   }
 
   private onCellTap(): void {
-    this.floatText('Lắp/nâng cấp module ở nhà (Phase 2)');
+    if (this.promptOpen) {
+      return;
+    }
+    this.garage.show();
   }
 
-  private floatText(msg: string): void {
+  private onCellHover(index: number | null): void {
+    if (index === null || this.garage.isVisible) {
+      this.cellInfo.setVisible(false);
+      return;
+    }
+    const cell = this.rig.modules.cells[index];
+    if (!cell) {
+      this.cellInfo.setVisible(false);
+      return;
+    }
+    const info = MODULE_INFO[cell.type];
+    const stat =
+      cell.type === 'garden'
+        ? `×${cell.planters} chậu — +${cell.planters} thực phẩm/vụ`
+        : `Lv${cell.level} — HP ${cell.hp}/${cell.maxHp}${cell.broken ? ' (HỎNG)' : ''}`;
+    this.cellInfo.setText(`${info.name}\n${info.desc}\n${stat}`);
+    this.cellInfo.setVisible(true);
+  }
+
+  private changeVehicle(carSpec: string): void {
+    const spec = CAR_SPECS[carSpec];
+    if (!spec) {
+      return;
+    }
+    setCarModules(new CarModules(spec));
+    this.scene.restart();
+  }
+
+  private refreshCar(): void {
+    this.rig.refreshCells();
+  }
+
+  private floatText(x: number, y: number, msg: string): void {
     const t = this.add
-      .text(GAME.width / 2, GAME.height - 70, msg, { fontFamily: 'monospace', fontSize: '12px', color: '#f4d35e' })
+      .text(x, y, msg, { fontFamily: 'monospace', fontSize: '12px', color: '#f4d35e' })
       .setOrigin(0.5)
       .setDepth(25);
-    this.tweens.add({ targets: t, y: t.y - 24, alpha: 0, duration: 1400, onComplete: () => t.destroy() });
+    this.tweens.add({ targets: t, y: y - 24, alpha: 0, duration: 1400, onComplete: () => t.destroy() });
   }
 
   update(time: number, delta: number): void {
     const stats = this.rig.modules.stats();
     const speed = TUNING.scrollSpeed * stats.speedMul;
+    const dt = delta / 1000;
 
     this.road.update(delta, speed);
     const bounds = this.road.boundsAtCar(this.player.sprite.y);
     this.player.setSteerBounds(bounds.left, bounds.right);
     this.player.setHandlingMul(stats.handlingMul);
+    // hands-free driving: steer toward the road centre every frame
+    this.player.steerTo((bounds.left + bounds.right) / 2);
     this.player.update(time, delta);
     this.rig.refreshCells();
+    this.production.update(dt);
 
     this.distanceText.setText(`${Math.floor(this.road.distance / 16)} m`);
     this.updatePoi();
