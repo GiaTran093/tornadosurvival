@@ -32,8 +32,10 @@ MainScene (main)            Overworld 1600×1400: đường + nhà + 4 cổng PO
 - **Tự lực (CarProduction.ts)**: vườn→`food_can` (mỗi chậu +1/40s, gồm cả chậu treo `hangPlanters` ≤3), bếp→`meal` (tốn 1 `energy_cell`/50s), lọc nước→`water`/60s, pin mặt trời→`energy_cell`/60s. Chạy ở cả DriveScene lẫn MainScene.
 - **Phụ kiện treo** (`mount:'hang'`, không cần ô): `planter` chậu cây nhỏ → +1 thực phẩm/vụ, gắn ở gara (mục không-chọn-ô).
 - **UI**: GaragePanel/InventoryPanel đã fix căn chỉnh (trước container bị setPosition đè lên tọa độ tuyệt đối → bảng lệch khỏi màn hình).
-- **POI maps**: nhà scale ×1.5, props ×1.2, crate ×2.4; nhân vật 'player' vẽ lại 20×26 (đầu/tóc/thân/tay/chân rõ).
-- Item: `fuel_can`/`fuel_bottle` (xăng), `food_can`/`bread`/`jerky` (ăn), `medkit`, parts engine/wheel/armor/battery/seat T1–3, `planter`/`planter_big`.
+- **POI maps**: nhà scale ×1.5, props ×1.2, crate ×2.4.
+- **Nhân vật** 'player' vẽ lại 28×36 (đầu/tóc/thân/tay/chân/giày rõ). **Hitbox bộ phận** data-driven trong `objects/BodyParts.ts` (`PART_RECTS` theo pixel texture: head/torso/armL/armR/legL/legR + `bodyPartAt()` đổi world point → bộ phận); `Player.partAt(x,y)` expose sẵn cho combat/dis-member sau này. Đổi skin = sửa texture + bảng `PART_RECTS`, không đụng code gameplay.
+- **Hitbox từng ô xe**: `CarRig.cellWorldRect(index)` trả về rect world-space (x/y/w/h + angle) của 1 ô module — dùng cho mode lái xe thoát lốc xoáy (damage theo slot) sau này. `cellIndexAt` map world point → ô.
+- Item: `fuel_can`/`fuel_bottle` (xăng), `food_can`/`bread`/`jerky`/`meal`/`water`/`energy_cell` (tiêu dùng), `medkit`, parts engine/wheel/armor/battery/seat T1–3, `planter`/`planter_big` (vườn), `stove_mini`/`water_kit`/`solar_panel` (module tiện ích), `car_pickup`/`car_van` (đổi xe).
 - HUD: thanh xăng, `TopCarModel` mini top bar, túi đồ (fuel có nút DÙNG đổ xăng).
 - Chưa có thắng/thua, chưa có combat.
 
@@ -66,7 +68,8 @@ src/
       Modules.ts           # CarSpec, lưới module, planters, installPart, stats
       CarRig.ts            # sprite xe + lưới ô + chọn ô
     objects/
-      Player.ts            # nhân vật đi bộ
+      Player.ts            # nhân vật đi bộ + partAt() hitbox bộ phận
+      BodyParts.ts         # PART_RECTS + bodyPartAt — data hitbox theo texture
       Car.ts               # DrivableCar lái top-down (tiêu hao xăng)
     world/
       WorldMap.ts          # overworld + LOOT_POOLS + LootSpot

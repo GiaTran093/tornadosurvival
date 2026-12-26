@@ -18,7 +18,7 @@ function makePanel(scene: Phaser.Scene, w: number, h: number, cx: number, cy: nu
 
 function makeButton(scene: Phaser.Scene, x: number, y: number, w: number, label: string, onTap: () => void): Phaser.GameObjects.Container {
   const bg = scene.add.rectangle(x + w / 2, y + 11, w, 22, 0x2c313c).setStrokeStyle(1, 0x8a8f98);
-  const text = makeText(scene, x + 6, y + 3, label, 12);
+  const text = makeText(scene, x + w / 2, y + 11, label, 12).setOrigin(0.5);
   bg.setInteractive({ useHandCursor: true });
   bg.on('pointerdown', (p: Phaser.Input.Pointer) => {
     p.event?.stopPropagation?.();
@@ -59,7 +59,6 @@ export class InventoryPanel {
       .setDepth(45)
       .setVisible(false);
     this.container.add(this.listBox);
-    scene.add.existing(this.container);
   }
 
   toggle(): void {
@@ -130,38 +129,41 @@ export function showLootPrompt(
   onSkip: () => void,
 ): Phaser.GameObjects.Container {
   const def = ITEMS[itemId];
+  const W = 310;
+  const lineCount = Math.min(compareLines.length, 4);
+  const H = lineCount > 0 ? 60 + lineCount * 16 + 52 : 150;
   const cx = GAME.width / 2;
   const cy = GAME.height * 0.56;
-  const shade = scene.add.rectangle(cx, cy, GAME.width, GAME.height, 0x000000, 0.4).setDepth(40);
-  const panel = scene.add.container(cx, cy).setDepth(41);
-  const W = 310;
-  const H = compareLines.length > 0 ? 60 + compareLines.length * 16 + 52 : 150;
-  const box = makePanel(scene, W, H, 0, 0);
-  panel.add(box);
-  panel.add([
+
+  const children: Phaser.GameObjects.GameObject[] = [
+    makePanel(scene, W, H, 0, 0),
     makeText(scene, -W / 2 + 14, -H / 2 + 10, 'LỤC SOÁT THÙNG', 14, '#f4d35e'),
     makeText(scene, -W / 2 + 14, -H / 2 + 32, `${def?.name ?? itemId} ×1`, 13),
     makeText(scene, -W / 2 + 14, -H / 2 + 50, def?.desc ?? '', 10, '#9aa0a6'),
-  ]);
-  let y = -H / 2 + 68;
-  for (const line of compareLines.slice(0, 4)) {
-    panel.add(makeText(scene, -W / 2 + 14, y, line, 10, '#f6f1de'));
-    y += 16;
+  ];
+  for (let i = 0; i < lineCount; i += 1) {
+    children.push(makeText(scene, -W / 2 + 14, -H / 2 + 68 + i * 16, compareLines[i], 10, '#f6f1de'));
   }
-  const pickBtn = makeButton(scene, -W / 2 + 16, H / 2 - 40, 130, 'NHẶT', () => {
-    panel.destroy();
-    shade.destroy();
-    onPick();
-  });
-  const skipBtn = makeButton(scene, W / 2 - 146, H / 2 - 40, 130, 'BỎ QUA', () => {
-    panel.destroy();
-    shade.destroy();
-    onSkip();
-  });
-  panel.add([pickBtn, skipBtn]);
+  children.push(
+    makeButton(scene, -W / 2 + 16, H / 2 - 40, 130, 'NHẶT', () => {
+      cleanup();
+      onPick();
+    }),
+    makeButton(scene, W / 2 - 146, H / 2 - 40, 130, 'BỎ QUA', () => {
+      cleanup();
+      onSkip();
+    }),
+  );
+
+  const panel = scene.add.container(cx, cy, children).setDepth(41);
+  const shade = scene.add.rectangle(cx, cy, GAME.width, GAME.height, 0x000000, 0.4).setDepth(40);
   shade.setInteractive();
-  scene.add.existing(panel);
   scene.tweens.add({ targets: panel, scale: { from: 0.85, to: 1 }, duration: 160 });
+
+  function cleanup(): void {
+    panel.destroy();
+    shade.destroy();
+  }
   return panel;
 }
 
@@ -303,7 +305,6 @@ export class GaragePanel {
       .container(0, 0, [makePanel(scene, W, H, cx, cy), header, closeBtn, cellBox, this.detailBox])
       .setDepth(44)
       .setVisible(false);
-    scene.add.existing(this.container);
   }
 
   show(): void {

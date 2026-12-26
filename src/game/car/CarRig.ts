@@ -9,6 +9,7 @@ import { carModules } from '../state.ts';
  */
 export class CarRig {
   readonly modules: CarModules;
+  private readonly sprite: Phaser.Physics.Arcade.Sprite;
 
   private readonly cellLayer: Phaser.GameObjects.Container;
   private readonly cells: Phaser.GameObjects.Rectangle[] = [];
@@ -26,6 +27,7 @@ export class CarRig {
   ) {
     this.modules = modules ?? carModules;
     this.onSelect = onSelect;
+    this.sprite = sprite;
 
     this.cellLayer = scene.add.container(sprite.x, sprite.y).setDepth(12);
 
@@ -91,6 +93,39 @@ export class CarRig {
     const col = Phaser.Math.Clamp(Math.floor((lx / sprite.width) * cols), 0, cols - 1);
     const row = Phaser.Math.Clamp(Math.floor((ly / sprite.height) * rows), 0, rows - 1);
     return row * cols + col;
+  }
+
+  /**
+   * World-space rect of one module cell — the per-slot hitbox used by
+   * damage systems (tornado mode, crashes). `angle` is the car's rotation
+   * so callers can transform points into the cell's local frame.
+   */
+  cellWorldRect(index: number): { x: number; y: number; w: number; h: number; angle: number } | null {
+    if (!this.modules.cells[index]) {
+      return null;
+    }
+    const { cols, rows } = this.modules.spec;
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    const texW = this.sprite.width;
+    const texH = this.sprite.height;
+    // cell center in texture px, then to world (mirror of cellIndexAt)
+    const lx = ((col + 0.5) / cols) * texW - texW / 2;
+    const ly = ((row + 0.5) / rows) * texH - texH / 2;
+    const rad = Phaser.Math.DegToRad(this.sprite.angle);
+    const cs = Math.cos(rad);
+    const sn = Math.sin(rad);
+    const dx = lx * this.sprite.scaleX;
+    const dy = ly * this.sprite.scaleY;
+    const cx = this.sprite.x + dx * cs - dy * sn;
+    const cy = this.sprite.y + dx * sn + dy * cs;
+    return {
+      x: cx - (texW / cols) * this.sprite.scaleX / 2,
+      y: cy - (texH / rows) * this.sprite.scaleY / 2,
+      w: (texW / cols) * this.sprite.scaleX,
+      h: (texH / rows) * this.sprite.scaleY,
+      angle: this.sprite.angle,
+    };
   }
 
   refreshCells(): void {
