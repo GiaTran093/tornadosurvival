@@ -75,4 +75,4 @@ src/
 - `TUNING`/`WORLD` dùng `as const` → field số trong class phải khai báo kiểu `number` tường minh.
 - Texture vẽ bằng `generateTexture` là `CanvasTexture`: sửa pixel qua `texture.context` + `globalCompositeOperation='destination-out'` rồi gọi `texture.refresh()`.
 - `window.__game` expose Phaser.Game để debug/automation.
-- Nội thất (phòng trong nhà) đặt ở dải y>1100 của cùng map, ngăn cách bởi tường vô hình; cửa = teleport, không phải scene riêng.
+- Map có 3 band dọc ngăn bởi tường vô hình (overworld y<1100 / submaps y1150–1490 / nội thất y1580–1740); cửa = teleport trong cùng scene, không phải scene riêng. Target của mọi door phải nằm ngoài rect door khác.
